@@ -22,7 +22,7 @@ Licencia: propietaria ([`LICENSE`](LICENSE), [ADR 0005](docs/decisiones/0005-lic
 | [`rojo-verde.yml`](.github/workflows/rojo-verde.yml) | Rojo → verde (fase V): cada test nuevo de Python tiene que fallar sin el cambio y pasar con él | `rojo-verde` |
 | [`mutacion.yml`](.github/workflows/mutacion.yml) | Mutación informativa (fase V): puntaje de mutmut sobre los archivos de Python del diff y los mutantes que los tests no detectaron, en un comentario del PR; no bloquea | `mutacion` |
 | [`agents-md.yml`](.github/workflows/agents-md.yml) | Verifica que el bloque «Cómo se programa» de `AGENTS.md` sea igual a lo que genera la versión del método que declara (la lee del marcador del bloque) y que `CLAUDE.md` apunte a `AGENTS.md` sin repetir reglas. Necesita el secreto `METODO_LECTURA_TOKEN` | `verificar` (no es check requerido) |
-| [`selftest.yml`](.github/workflows/selftest.yml) | Uso interno: lintea los workflows y los ejecuta contra el fixture de `tests/fixture/` | — |
+| [`selftest.yml`](.github/workflows/selftest.yml), [`selftest-asesor.yml`](.github/workflows/selftest-asesor.yml) | Uso interno: lintean los workflows y los ejecutan contra el fixture de `tests/fixture/`. El segundo no bloquea | — |
 
 ## Requisitos (repo cliente)
 
@@ -335,6 +335,21 @@ jobs:
 
 ## Checks requeridos
 
+Lo que conviene exigir es **un gate por workflow**: `ci-gate` y `pr-hygiene-gate`, que ya vienen en los ejemplos. El gate depende de todos los jobs del workflow y falla si alguno falla o se cancela; su nombre no cambia aunque cambien los de adentro. Usa la acción [`ci-gate`](.github/actions/ci-gate/action.yml):
+
+```yaml
+  ci-gate:
+    if: always()        # sin esto, un job que falla saltea el gate y GitHub lo cuenta como aprobado
+    needs: [ci]         # todos los demás jobs del workflow
+    runs-on: ubuntu-latest
+    steps:
+      - uses: solbeet/workflows/.github/actions/ci-gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+```
+
+Un workflow obligatorio no puede filtrar su `pull_request` con `paths`: el check no aparecería en los PRs que no tocan esas rutas. El orden para pasar un repo de los nombres de abajo a los gates, sin trabar PRs, está en el [ADR 0012](docs/decisiones/0012-gate-por-workflow.md). Los nombres de abajo siguen funcionando.
+
 Cuando un workflow llama a otro, GitHub nombra cada check como `<job del que llama> / <job del reutilizable>`. Con los ejemplos de `examples/` quedan:
 
 | Check | Requerido en la protección de rama |
@@ -370,5 +385,5 @@ Procedimiento completo en [`docs/desarrollo.md`](docs/desarrollo.md#publicar-una
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Componentes, flujo, qué consume y qué entrega, límites |
 | [`docs/desarrollo.md`](docs/desarrollo.md) | Entorno, pruebas, cómo probar un cambio de punta a punta, publicar una versión, problemas comunes |
 | [`docs/estado.md`](docs/estado.md) | Qué funciona y cómo se verificó, qué no se probó, pendientes |
-| [`docs/decisiones/`](docs/decisiones/) | ADRs: [0001 repo público](docs/decisiones/0001-repo-publico.md), [0002 nombres de jobs y versionado](docs/decisiones/0002-contrato-de-nombres-y-versionado.md), [0003 escáner de secretos y versiones fijadas](docs/decisiones/0003-escaner-de-secretos-y-versiones-fijadas.md), [0004 revisor con Claude](docs/decisiones/0004-revisor-con-claude.md), [0005 licencia propietaria](docs/decisiones/0005-licencia-propietaria.md), [0010 matriz por criterio](docs/decisiones/0010-matriz-por-criterio.md), [0013 release desde el changelog](docs/decisiones/0013-release-desde-el-changelog.md) |
+| [`docs/decisiones/`](docs/decisiones/) | ADRs: [0001 repo público](docs/decisiones/0001-repo-publico.md), [0002 nombres de jobs y versionado](docs/decisiones/0002-contrato-de-nombres-y-versionado.md), [0003 escáner de secretos y versiones fijadas](docs/decisiones/0003-escaner-de-secretos-y-versiones-fijadas.md), [0004 revisor con Claude](docs/decisiones/0004-revisor-con-claude.md), [0005 licencia propietaria](docs/decisiones/0005-licencia-propietaria.md), [0010 matriz por criterio](docs/decisiones/0010-matriz-por-criterio.md), [0012 gate por workflow](docs/decisiones/0012-gate-por-workflow.md), [0013 release desde el changelog](docs/decisiones/0013-release-desde-el-changelog.md) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Cambios por versión |

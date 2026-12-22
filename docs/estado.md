@@ -13,6 +13,15 @@
 
 No verificado: el rechazo de un environment con revisores y la construcción nativa por arquitectura dentro del release. Falta adoptarlo en `solbeet-run` y `solbeet-plataforma`.
 
+## Sin publicar: gate por workflow (V25)
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Acción `ci-gate`, control de gates y ruleset | `uv run --directory tests/criterios --frozen pytest test_workflow_gates.py` | 30/30 |
+| Este repo contra su ruleset (exportado el 2026-12-22) | `scripts/verificar_gates.py --asesor selftest-asesor.yml` | sin diferencias; `selftest-gate` pendiente de agregar al ruleset |
+
+Pendiente: que una persona agregue `selftest-gate` al ruleset y que cada repo sume sus gates (orden en el ADR 0012).
+
 ## Sin publicar: job `criterios` en `gates.yml` (V22)
 
 | Qué | Cómo | Resultado |

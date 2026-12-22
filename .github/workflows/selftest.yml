@@ -113,68 +113,21 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/pr-hygiene.yml
 
-  gates:
-    name: gates
-    # Ejercita los cinco jobs contra el fixture: cobertura del cambio, migraciones
-    # (el fixture no usa Alembic: tiene que saltear con aviso), contrato con la app
-    # del fixture levantada en el runner y dependencias sobre sus lockfiles. El job
-    # criterios cuenta los test_ca_<issue>_<n>_* de tests/criterios contra la
-    # necesidad que cierra el PR (informativo: no es check requerido de este repo).
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/gates.yml
-    # El caller cubre los permisos de todos los jobs: criterios lee el issue.
-    permissions:
-      contents: read
-      issues: read
-    with:
-      backend-dir: tests/fixture/backend
-      contract-app: app.main:app
-      criterios-dir: tests/criterios
+  selftest-gate:
+    name: selftest-gate
+    # El único check de este workflow que tiene que exigir el ruleset (ADR 0012). Un job
+    # nuevo va en `needs`; lo que solo informa va en selftest-asesor.yml.
+    if: always()
+    needs: [actionlint, hygiene-logic, ci, ci-postgres, pr-hygiene]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-  guardia-tests:
-    name: guardia-tests
-    # Corre la guardia sobre el propio PR: los PRs de este repo no tocan tests
-    # existentes salvo que lo digan, así que tiene que dar verde.
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/guardia-tests.yml
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-      actions: read
-
-  rojo-verde:
-    name: rojo-verde
-    # Sobre el propio PR: el backend del fixture rara vez gana tests nuevos, así que
-    # lo normal es "no aplica". Los casos que deben fallar están en hygiene-logic.
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/rojo-verde.yml
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-      actions: read
-    with:
-      backend-dir: tests/fixture/backend
-
-  mutacion:
-    name: mutacion
-    # Sobre el propio PR: el fixture rara vez cambia código de Python, así que lo normal
-    # es «no aplica». Los casos con mutantes están en hygiene-logic. Es informativo.
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/mutacion.yml
-    permissions:
-      contents: read
-      pull-requests: write
-    with:
-      backend-dir: tests/fixture/backend
-
-  agents-md:
-    name: agents-md
-    # De punta a punta sobre el AGENTS.md de este repo, con el token de lectura del método.
-    # Solo corre si el repo define la variable AGENTS_MD_SELFTEST=true (la pone una persona
-    # después de crear el secreto METODO_LECTURA_TOKEN) y no en forks, que no reciben secretos.
-    if: github.event_name == 'pull_request' && vars.AGENTS_MD_SELFTEST == 'true' && github.event.pull_request.head.repo.full_name == github.repository
-    uses: ./.github/workflows/agents-md.yml
-    secrets:
-      METODO_LECTURA_TOKEN: ${{ secrets.METODO_LECTURA_TOKEN }}
+      - name: Gate
+        uses: ./.github/actions/ci-gate
+        with:
+          needs: ${{ toJSON(needs) }}

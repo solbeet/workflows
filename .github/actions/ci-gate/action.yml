@@ -1,0 +1,38 @@
+# Un solo check por workflow. Va en un job `<workflow>-gate` con `if: always()` y
+# `needs` con todos los demás jobs. Ver docs/decisiones/0012-gate-por-workflow.md.
+#
+# Es una acción y no un job de los reutilizables para no sumarles un check a quienes
+# ya los llaman con @v1, y para que corra sin checkout.
+name: ci-gate
+description: Falla si algún job de los que depende terminó distinto de success o skipped (también si se canceló).
+inputs:
+  needs:
+    description: Resultados de los jobs, siempre toJSON(needs).
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Resultados de los jobs
+      shell: python3 {0}
+      env:
+        NEEDS: ${{ inputs.needs }}
+      run: |
+        import json
+        import os
+        import sys
+
+        try:
+            needs = json.loads(os.environ["NEEDS"])
+        except json.JSONDecodeError:
+            needs = None
+        if not isinstance(needs, dict) or not needs:
+            sys.exit("::error::no_medido: el gate no recibió los resultados de ningún job (needs: toJSON(needs)).")
+
+        resultados = {job: datos.get("result", "") for job, datos in needs.items()}
+        for job, resultado in resultados.items():
+            print(f"{job}: {resultado or 'sin resultado'}")
+        # Lista de lo que pasa, no de lo que frena: un resultado desconocido no aprueba.
+        frenan = [job for job, resultado in resultados.items() if resultado not in ("success", "skipped")]
+        for job in frenan:
+            print(f"::error::El job {job} terminó en {resultados[job] or 'sin resultado'}.")
+        sys.exit(1 if frenan else 0)

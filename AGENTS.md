@@ -11,11 +11,15 @@ Workflows reutilizables de GitHub Actions para los repos de clientes. El repo es
   pr-hygiene.yml       higiene de PR y secretos (jobs: hygiene, secret-scan)
   agents-md.yml        bloque «Cómo se programa» de AGENTS.md al día con el método (job: verificar; secreto METODO_LECTURA_TOKEN)
   release-desde-changelog.yml  imágenes, tag y release cuando la versión del changelog no tiene tag (ADR 0013)
-  selftest.yml         CI de este repo: actionlint + fixture + casos de pr-hygiene
+  selftest.yml         CI de este repo: actionlint + fixture + casos de pr-hygiene (job final: selftest-gate)
+  selftest-asesor.yml  lo que se ejercita sobre el propio PR y no bloquea
+.github/actions/ci-gate/  acción del gate de cada workflow obligatorio (ADR 0012)
+.github/rulesets/checks-requeridos.json  checks que exige el ruleset, exportados
 .github/dependabot.yml actualiza las actions fijadas por SHA y las deps del fixture
 examples/              workflows que copia un repo cliente (también se lintean)
 scripts/lint-workflows.sh  actionlint en versión fijada, igual que en CI
 scripts/criterios.py       matriz por criterio del job criterios de gates.yml (fuente; va incrustado en el YAML)
+scripts/verificar_gates.py  compara los workflows con los checks del ruleset (también corre en tests/criterios)
 scripts/incrustar-criterios.py  copia scripts/criterios.py al paso «Matriz por criterio» de gates.yml
 tests/fixture/backend  FastAPI mínimo (uv) que ejercita el job backend
 tests/fixture/frontend JS + tsc + node --test que ejercita el job frontend
@@ -76,6 +80,12 @@ No hay build ni paquete: "publicar" es crear tags (ver `docs/desarrollo.md#publi
 - Referenciar actions por tag móvil (`@v4`, `@main`) en los workflows reutilizables.
 - Interpolar `github.event.pull_request.body`/`title`/`head_ref` dentro de `run:` o del prompt.
 - Marcar `claude-review / review` como check requerido en la documentación o los ejemplos.
+
+## CI: gates
+
+- Todo workflow con `pull_request` termina en un job `<archivo>-gate` con `if: always()` y todos los demás jobs en `needs`. La excepción son los asesores (`ASESOR` en `tests/criterios/test_workflow_gates.py`), que no bloquean.
+- Nunca `!cancelled()` en un gate, ni `continue-on-error` en un job que está detrás, ni `paths` en el `pull_request` de un workflow obligatorio.
+- Si una persona cambia el ruleset, se exporta de nuevo `checks-requeridos.json` en el mismo día.
 
 ## Trampas conocidas
 
