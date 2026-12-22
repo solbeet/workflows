@@ -2,6 +2,15 @@
 
 Última actualización: 2026-10-19 · Publicada: v1.8.0 (`mutacion.yml`, V12), tag creado el 2026-10-19 sobre c549e01; `v1` apunta a v1.8.0. Antes, también taggeadas: v1.7.0 (input `runner`, C3, y construcción nativa por arquitectura, C4; 2026-10-19, 556059f), v1.6.0 (`rojo-verde.yml`, V3; 2026-10-14), v1.5.0 (`guardia-tests.yml`, V2; 2026-10-13) y v1.4.0 (`gates.yml`, V1; 2026-10-13); ver abajo. v1.3.0 (`imagen.yml` con la revisión completa como anotación del índice y outputs `tag`/`revision`; actionlint y selftest sin hallazgos; verificado en ghcr.io: el índice OCI de `ghcr.io/solbeet-pruebas/app-prueba-api:sha-fa1e676`, construido por `solbeet-pruebas/app-prueba` con `@v1` = v1.3.0, trae `org.opencontainers.image.revision` = sha completo, consultado por la API del registro; corrida multi-arch en menos de 2 min). Antes: v1.2.0 (multi-arquitectura)
 
+## Sin publicar: gate por workflow (V25)
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Acción `ci-gate`, control de gates y ruleset | `uv run --directory tests/criterios --frozen pytest test_workflow_gates.py` | 30/30 |
+| Este repo contra su ruleset (exportado el 2026-12-22) | `scripts/verificar_gates.py --asesor selftest-asesor.yml` | sin diferencias; `selftest-gate` pendiente de agregar al ruleset |
+
+Pendiente: que una persona agregue `selftest-gate` al ruleset y que cada repo sume sus gates (orden en el ADR 0012).
+
 ## Sin publicar: job `criterios` en `gates.yml` (V22)
 
 | Qué | Cómo | Resultado |

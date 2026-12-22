@@ -1,0 +1,14 @@
+{
+  "origen": "gh api repos/solbeet/workflows/rules/branches/main (2026-12-22)",
+  "requeridos": [
+    { "context": "actionlint" },
+    { "context": "hygiene-logic" },
+    { "context": "ci / backend" },
+    { "context": "ci / frontend" },
+    { "context": "ci-postgres / backend" },
+    { "context": "pr-hygiene / hygiene" },
+    { "context": "pr-hygiene / secret-scan" },
+    { "context": "solbeet / decision", "integration_id": 5240852 }
+  ],
+  "pendientes": ["selftest-gate"]
+}

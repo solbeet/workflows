@@ -1,5 +1,5 @@
 # Ejemplo para un repo cliente: copiar a .github/workflows/pr-hygiene.yml.
-# Checks resultantes: "pr-hygiene / hygiene" y "pr-hygiene / secret-scan".
+# Checks resultantes: "pr-hygiene / hygiene", "pr-hygiene / secret-scan" y "pr-hygiene-gate".
 name: pr-hygiene
 
 on:
@@ -18,3 +18,15 @@ jobs:
       required-sections: |
         ## Qué cambia y por qué
         ## Evidencia
+
+  # El check estable de este workflow: es el que conviene exigir en el ruleset. Falla si un
+  # job falla o se cancela. Un job nuevo se suma a `needs`.
+  pr-hygiene-gate:
+    if: always()
+    needs: [pr-hygiene]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: solbeet/workflows/.github/actions/ci-gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
