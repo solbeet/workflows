@@ -1,0 +1,24 @@
+# Publica la versión más nueva del CHANGELOG.md cuando no tiene tag: imágenes, tag y release.
+# Copiar a .github/workflows/release.yml y quitar `on: push: tags` de imagenes.yml.
+# Nadie empuja tags a mano (ver README, "release-desde-changelog.yml").
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: solbeet/workflows/.github/workflows/release-desde-changelog.yml@v1
+    permissions:
+      contents: write
+      packages: write
+    with:
+      imagenes: |
+        [
+          {"imagen": "<repo>-api", "contexto": "backend"},
+          {"imagen": "<repo>-web", "contexto": "frontend"}
+        ]
