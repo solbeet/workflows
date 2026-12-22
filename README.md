@@ -16,6 +16,7 @@ Licencia: propietaria ([`LICENSE`](LICENSE), [ADR 0005](docs/decisiones/0005-lic
 | [`claude-review.yml`](.github/workflows/claude-review.yml) | Revisor independiente de PRs con `anthropics/claude-code-action`: spec, tests, bugs y seguridad, evidencia. Deja comentarios inline y un resumen con veredicto | `review` |
 | [`pr-hygiene.yml`](.github/workflows/pr-hygiene.yml) | Secciones de evidencia en el cuerpo del PR, aviso por diff grande, archivos `.rej`, marcadores de conflicto y escaneo de secretos con gitleaks | `hygiene`, `secret-scan` |
 | [`imagen.yml`](.github/workflows/imagen.yml) | Construye y publica la imagen de un servicio en `ghcr.io/<owner>/<imagen>` con tag = versión semver sin `v` y `sha-<sha7>` (sin `latest`); el sha completo va como label y anotación `org.opencontainers.image.revision` (outputs `tag` y `revision`). Construye con QEMU en un runner o, con `runner-arm64`, cada arquitectura en su runner nativo. Usa el `GITHUB_TOKEN` con `packages: write` | `imagen` (no es check requerido) |
+| [`release-desde-changelog.yml`](.github/workflows/release-desde-changelog.yml) | Publica la versión más nueva del `CHANGELOG.md` cuando no tiene tag: construye las imágenes con `imagen.yml` y, con todas arriba, les pone la versión y crea el tag `vX.Y.Z` y el GitHub Release. Nadie empuja tags a mano | `plan`, `imagenes (<imagen>) / imagen`, `publicar` (no son checks requeridos) |
 | [`gates.yml`](.github/workflows/gates.yml) | Gates sobre el diff del PR (fase V): cobertura de las líneas cambiadas, migraciones (pytest-alembic + squawk), contrato de la API (Schemathesis) y dependencias vulnerables (OSV-Scanner). Solo frena lo que introduce el PR. Más la matriz por criterio de la necesidad (informativa) | `cobertura-cambio`, `migraciones`, `contrato`, `dependencias`, `criterios` |
 | [`guardia-tests.yml`](.github/workflows/guardia-tests.yml) | Guardia de tests (fase V): frena el PR que borra, debilita o saltea tests existentes, o toca tests de aceptación, salvo dale de una persona (label) | `tests` |
 | [`rojo-verde.yml`](.github/workflows/rojo-verde.yml) | Rojo → verde (fase V): cada test nuevo de Python tiene que fallar sin el cambio y pasar con él | `rojo-verde` |
@@ -294,6 +295,25 @@ Dos modos, con el mismo job `imagen`, los mismos tags (`X.Y.Z` y `sha-<sha7>`, n
 
 Pasar al modo nativo es agregar `runner-arm64: ${{ vars.SOLBEET_RUNNER_ARM64 }}` en el caller (variable vacía = QEMU); volver es vaciar la variable. El runner arm64 tiene que traer Docker.
 
+### `release-desde-changelog.yml`
+
+| Input | Tipo | Default | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `imagenes` | string | — | sí | JSON: `[{"imagen": "app-api", "contexto": "backend"}]`. Acepta `dockerfile` por imagen. |
+| `changelog` | string | `CHANGELOG.md` | no | Ruta del changelog. Encabezados `## [X.Y.Z] - AAAA-MM-DD`, de la más nueva a la más vieja. |
+| `pyproject` | string | `backend/pyproject.toml` | no | Su versión tiene que coincidir con la del changelog. Vacío = no se compara. |
+| `environment` | string | `""` | no | Environment del job que publica, si tiene revisores. En repos privados los revisores piden plan Enterprise. |
+| `runner`, `runner-amd64`, `runner-arm64` | string | como en `imagen.yml` | no | Runners de los jobs. |
+
+Outputs: `version` y `publicar`. Permisos: el caller da `contents: write` y `packages: write`; el reutilizable usa `contents: write` solo en el job `publicar`. Ejemplo: [`examples/release.yml`](examples/release.yml).
+
+Si falla una imagen, no hay tag ni release y el próximo push a `main` reintenta. Falla sin construir nada si la versión no coincide con `pyproject`, si ya hay un tag mayor o si un encabezado está mal formado.
+
+Para pasar un repo que publica con tags a mano:
+
+1. Verificar que la versión más nueva de su `CHANGELOG.md` ya tenga tag. Si no lo tiene, se publica en el primer push.
+2. En un mismo PR, agregar `release.yml` y quitar `on: push: tags` de `imagenes.yml`. El tag que crea este workflow no dispara otros (lo crea el `GITHUB_TOKEN`).
+
 ## Elegir dónde corre (`runner`)
 
 Todos los workflows reutilizables aceptan el input `runner` (string, default `ubuntu-latest`): es el label que usan sus jobs en `runs-on`. Los nombres de los jobs y de los checks no dependen del runner, así que cambiarlo no toca los rulesets.
@@ -350,5 +370,5 @@ Procedimiento completo en [`docs/desarrollo.md`](docs/desarrollo.md#publicar-una
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Componentes, flujo, qué consume y qué entrega, límites |
 | [`docs/desarrollo.md`](docs/desarrollo.md) | Entorno, pruebas, cómo probar un cambio de punta a punta, publicar una versión, problemas comunes |
 | [`docs/estado.md`](docs/estado.md) | Qué funciona y cómo se verificó, qué no se probó, pendientes |
-| [`docs/decisiones/`](docs/decisiones/) | ADRs: [0001 repo público](docs/decisiones/0001-repo-publico.md), [0002 nombres de jobs y versionado](docs/decisiones/0002-contrato-de-nombres-y-versionado.md), [0003 escáner de secretos y versiones fijadas](docs/decisiones/0003-escaner-de-secretos-y-versiones-fijadas.md), [0004 revisor con Claude](docs/decisiones/0004-revisor-con-claude.md), [0005 licencia propietaria](docs/decisiones/0005-licencia-propietaria.md), [0010 matriz por criterio](docs/decisiones/0010-matriz-por-criterio.md) |
+| [`docs/decisiones/`](docs/decisiones/) | ADRs: [0001 repo público](docs/decisiones/0001-repo-publico.md), [0002 nombres de jobs y versionado](docs/decisiones/0002-contrato-de-nombres-y-versionado.md), [0003 escáner de secretos y versiones fijadas](docs/decisiones/0003-escaner-de-secretos-y-versiones-fijadas.md), [0004 revisor con Claude](docs/decisiones/0004-revisor-con-claude.md), [0005 licencia propietaria](docs/decisiones/0005-licencia-propietaria.md), [0010 matriz por criterio](docs/decisiones/0010-matriz-por-criterio.md), [0013 release desde el changelog](docs/decisiones/0013-release-desde-el-changelog.md) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Cambios por versión |

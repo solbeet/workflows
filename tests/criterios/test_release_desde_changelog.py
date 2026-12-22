@@ -30,7 +30,9 @@ def script(job: str, paso: str) -> str:
 
 
 def changelog(*versiones: str) -> str:
-    secciones = "".join(f"## [{v}] - 2026-12-0{i + 1}\n\n### Agregado\n\n- Cambio de {v}.\n\n" for i, v in enumerate(versiones))
+    secciones = "".join(
+        f"## [{v}] - 2026-12-0{i}\n\n### Agregado\n\n- Cambio de {v}.\n\n" for i, v in enumerate(versiones, 1)
+    )
     return f"# Changelog\n\n## [Sin publicar]\n\n- Algo sin publicar.\n\n{secciones}"
 
 
@@ -181,7 +183,8 @@ def test_ca_35_1_versiona_todas_las_imagenes_y_despues_crea_el_tag(tmp_path: Pat
     codigo, docker, log = publicar(tmp_path, url)
     assert codigo == 0, log
     assert docker == [
-        f"buildx imagetools create --tag ghcr.io/org/{i}:1.2.0 ghcr.io/org/{i}:sha-0123456" for i in ("app-api", "app-web")
+        f"buildx imagetools create --tag ghcr.io/org/{i}:1.2.0 ghcr.io/org/{i}:sha-0123456"
+        for i in ("app-api", "app-web")
     ]
     metodo, ruta, datos = clase.pedidos[-1]
     assert (metodo, ruta) == ("POST", "/repos/org/app/releases")
