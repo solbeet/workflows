@@ -28,6 +28,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GATES = ROOT / ".github/workflows/gates.yml"
 SELFTEST = ROOT / ".github/workflows/selftest.yml"
+ASESOR = ROOT / ".github/workflows/selftest-asesor.yml"
 EJEMPLO = ROOT / "examples/gates.yml"
 SCRIPT = ROOT / "scripts/criterios.py"
 FIXTURE = ROOT / "tests/fixture/backend"
@@ -194,7 +195,7 @@ def test_ca_33_6_selftest_corre_los_casos_y_el_job_sobre_el_propio_pr():
     selftest = workflow(SELFTEST)["jobs"]
     corridas = [p.get("run", "") for p in selftest["hygiene-logic"]["steps"]]
     assert any("tests/criterios" in r and "pytest" in r for r in corridas)
-    gates = selftest["gates"]
+    gates = workflow(ASESOR)["jobs"]["gates"]
     assert gates["with"]["criterios-dir"] == "tests/criterios"
     assert gates["permissions"] == {"contents": "read", "issues": "read"}
 
