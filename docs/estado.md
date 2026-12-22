@@ -2,6 +2,17 @@
 
 Última actualización: 2026-10-19 · Publicada: v1.8.0 (`mutacion.yml`, V12), tag creado el 2026-10-19 sobre c549e01; `v1` apunta a v1.8.0. Antes, también taggeadas: v1.7.0 (input `runner`, C3, y construcción nativa por arquitectura, C4; 2026-10-19, 556059f), v1.6.0 (`rojo-verde.yml`, V3; 2026-10-14), v1.5.0 (`guardia-tests.yml`, V2; 2026-10-13) y v1.4.0 (`gates.yml`, V1; 2026-10-13); ver abajo. v1.3.0 (`imagen.yml` con la revisión completa como anotación del índice y outputs `tag`/`revision`; actionlint y selftest sin hallazgos; verificado en ghcr.io: el índice OCI de `ghcr.io/solbeet-pruebas/app-prueba-api:sha-fa1e676`, construido por `solbeet-pruebas/app-prueba` con `@v1` = v1.3.0, trae `org.opencontainers.image.revision` = sha completo, consultado por la API del registro; corrida multi-arch en menos de 2 min). Antes: v1.2.0 (multi-arquitectura)
 
+## Sin publicar: `release-desde-changelog.yml` (C9)
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Plan y publicación, con git real, `docker` y API falsos | `uv run --directory tests/criterios --frozen pytest test_release_desde_changelog.py` | 18/18 |
+| Una imagen rota a propósito, en `solbeet-pruebas/app-prueba` | [corrida](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51152234050) | sin tag ni release |
+| La imagen arreglada, en el push siguiente | [corrida](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51152571488) | dos imágenes, tag y release `v0.0.1`, creados por `github-actions[bot]` |
+| Dos pushes más con la misma versión | [primero](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51153327181), [segundo](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51153334134) | no publican |
+
+No verificado: el rechazo de un environment con revisores y la construcción nativa por arquitectura dentro del release. Falta adoptarlo en `solbeet-run` y `solbeet-plataforma`.
+
 ## Sin publicar: job `criterios` en `gates.yml` (V22)
 
 | Qué | Cómo | Resultado |

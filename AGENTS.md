@@ -10,6 +10,7 @@ Workflows reutilizables de GitHub Actions para los repos de clientes. El repo es
   claude-review.yml    revisor con Claude (job: review)
   pr-hygiene.yml       higiene de PR y secretos (jobs: hygiene, secret-scan)
   agents-md.yml        bloque «Cómo se programa» de AGENTS.md al día con el método (job: verificar; secreto METODO_LECTURA_TOKEN)
+  release-desde-changelog.yml  imágenes, tag y release cuando la versión del changelog no tiene tag (ADR 0013)
   selftest.yml         CI de este repo: actionlint + fixture + casos de pr-hygiene
 .github/dependabot.yml actualiza las actions fijadas por SHA y las deps del fixture
 examples/              workflows que copia un repo cliente (también se lintean)
