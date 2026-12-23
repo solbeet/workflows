@@ -2,6 +2,55 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado [semver](https://semver.org/lang/es/) con tag mayor móvil (ver README, "Versionado").
 
+## [Sin publicar]
+
+### Agregado
+
+- `release-desde-changelog.yml` (C9, #35): publica la versión más nueva del `CHANGELOG.md` cuando no tiene tag. El tag y el GitHub Release se crean después de publicar todas las imágenes. `examples/release.yml` y [ADR 0013](docs/decisiones/0013-release-desde-el-changelog.md). `imagen.yml` no cambia.
+- Acción `.github/actions/ci-gate` (V25, #34): un solo check por workflow, que falla si un job falla o se cancela. `examples/ci.yml` y `examples/pr-hygiene.yml` la usan (`ci-gate`, `pr-hygiene-gate`). Los nombres de los checks que ya existen no cambian. [ADR 0012](docs/decisiones/0012-gate-por-workflow.md), con el orden para migrar un ruleset.
+- `scripts/verificar_gates.py`: falla si los workflows obligatorios y el ruleset exportado (`.github/rulesets/checks-requeridos.json`) divergen.
+- `selftest-gate`; lo que no bloquea pasó de `selftest.yml` a `selftest-asesor.yml` con los mismos nombres de check.
+- `agents-md.yml` (solbeet/solbeet-metodo#32): job `verificar`, no requerido. Corre `metodo agents-md verificar` con la versión del método que declara el marcador del bloque «Cómo se programa» de `AGENTS.md`; falla si el bloque difiere de lo generado, si falta o si `CLAUDE.md` no apunta a `AGENTS.md`, y termina en `no_medido` si no llega el secreto nuevo `METODO_LECTURA_TOKEN` (lectura de `solbeet-metodo`, repo privado). Input `runner`. [ADR 0011](docs/decisiones/0011-agents-md-con-token-de-lectura.md).
+- `examples/agents-md.yml` y `tests/agents_md/test_agents_md.py` (10 casos con un `uvx` falso y 8 revisiones del contrato, en `selftest / hygiene-logic`); `selftest / agents-md` de punta a punta, solo si el repo define `AGENTS_MD_SELFTEST=true`.
+
+## [1.9.0] - 2026-11-04
+
+Tag `v1.9.0` sobre 850a4fc (merge de #40), creado el 2026-11-04. El tag mayor `v1` apunta a v1.9.0.
+
+### Agregado
+
+- `gates.yml` (fase V, ítem V22, solbeet/workflows#33): job `criterios`, informativo. Corre la suite de `criterios-dir` con JUnit, lee los criterios de la necesidad que cierra el PR y exige un `test_ca_<issue>_<n>_*` del PR que haya pasado por criterio. Rojo con `sin_tests_corridos` si la suite no corrió ningún test (aunque pytest salga 0 o 5) y con `criterios_sin_evidencia` si falta uno; neutral con `no_medido` (termina en failure) sin necesidad o sin criterios legibles. Matriz RUNTIME / CODE / SIN-EVIDENCIA en el resumen y como artefacto JSON. Input nuevo `criterios-dir`. [ADR 0010](docs/decisiones/0010-matriz-por-criterio.md).
+- `scripts/criterios.py` (fuente del paso, incrustado en `gates.yml` con `scripts/incrustar-criterios.py`) y `tests/criterios/` (pytest: un test por criterio de #33, tres fixtures del job de punta a punta), en `selftest / hygiene-logic`; `selftest / gates` corre el job sobre el propio PR.
+
+### Cambia para los callers
+
+- **`gates.yml` pide `issues: read`** (job `criterios`). Un caller que solo da `contents: read` falla al arrancar. `examples/gates.yml` ya lo da; la plantilla (`verificacion.yml`) ya lo daba. ADR 0002 §4 lo clasifica como incompatible: se publicó como v1.9.0 porque todos los callers de la org ya daban `issues: read` (la plantilla y los de app-prueba, verificados el 2026-11-05).
+
+## [1.8.0] - 2026-10-19
+
+Tag `v1.8.0` sobre c549e01 (merge de #29), creado el 2026-10-19. El tag mayor `v1` apunta a v1.8.0 (workflow nuevo, compatible).
+
+### Agregado
+
+- `mutacion.yml` (fase V, ítem V12, solbeet/workflows#11): job `mutacion`, informativo. Corre mutmut sobre los archivos de Python que el PR agrega o modifica (tope `max-minutes`, 10 por defecto) y deja un comentario único en el PR con el puntaje, los mutantes sobrevivientes y una línea de datos en JSON para medirlo en 20 PRs antes de decidir si pasa a gate. No falla por el puntaje. [ADR 0009](docs/decisiones/0009-mutacion-informativa.md).
+- `claude-review.yml`: el prompt del revisor menciona el comentario `<!-- solbeet-mutacion -->` como dato a evaluar en la revisión de tests (sin cambios de inputs ni de permisos).
+- `examples/mutacion.yml` y `tests/mutacion/test_mutacion.py` (5 casos con uv y mutmut de verdad y una API de GitHub simulada, en `selftest / hygiene-logic`); `selftest / mutacion` sobre el propio PR.
+
+## [1.7.0] - 2026-10-19
+
+Tag `v1.7.0` sobre 556059f (merge de #28), creado el 2026-10-19. Incluye #23 (input `runner`, C3), #26 (construcción nativa, C4) y #28 (digests por nombre exacto).
+
+### Agregado
+
+- `imagen.yml`: construcción nativa por arquitectura (fase C, ítem C4, solbeet/workflows#22). Inputs `runner-amd64` y `runner-arm64`; con runner para cada plataforma, cada una se construye en el suyo y el índice multi-arch se arma con `docker buildx imagetools create`. Sin `runner-arm64` sigue QEMU como en v1.6.0. El job que ven los callers (`imagen`), los tags y las anotaciones no cambian. Jobs nuevos: `plan` y `construir (linux-<arq>)`.
+- `tests/imagen/test_imagen_plan.py` (9 casos de la decisión nativo/QEMU, en `selftest / hygiene-logic`).
+- Input `runner` (string, default `ubuntu-latest`) en `python-react.yml`, `pr-hygiene.yml`, `claude-review.yml`, `gates.yml`, `guardia-tests.yml`, `rojo-verde.yml` e `imagen.yml` (fase C, ítem C3, solbeet/workflows#21). Sin pasarlo, el comportamiento es el de v1.6.0; los nombres de jobs y checks no cambian. Vacío cae a `ubuntu-latest`. Ver README, «Elegir dónde corre».
+- `selftest.yml` llama a `ci-postgres` con `runner: ubuntu-24.04` para probar un valor distinto del default.
+
+### Corregido
+
+- `imagen.yml`: en modo nativo, los digests se bajan por nombre exacto (`digests-<imagen>-linux-amd64`, `digests-<imagen>-linux-arm64`, armados por el job `plan` desde la matriz) y no con `digests-<imagen>-*`, que también casaba con los de otra imagen cuyo nombre empiece igual (`app` y `app-web`) y metía digests ajenos en el índice. Además el paso que arma el índice verifica que se bajó un digest por plataforma. Casos nuevos en `tests/imagen/test_imagen_plan.py`.
+
 ## [1.6.0] - 2026-10-14
 
 Sin tag publicado: se etiqueta al mergear #14 (`rojo-verde.yml`), que entra después del arreglo de la guardia (#15).

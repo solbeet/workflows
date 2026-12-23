@@ -1,0 +1,268 @@
+# Publica la versión más nueva del CHANGELOG.md cuando todavía no tiene tag.
+#
+# En cada push a la rama principal compara esa versión con los tags. Si falta el tag:
+# construye y publica todas las imágenes como `sha-<sha7>` (imagen.yml), y recién con
+# todas arriba les pone la versión, y crea el tag `vX.Y.Z` y el GitHub Release con el texto
+# de la sección. Si algo falla antes, no hay tag: se arregla y el próximo push reintenta.
+#
+# El tag lo crea el GITHUB_TOKEN, así que no dispara workflows con `on: push: tags`
+# (docs/decisiones/0013-release-desde-el-changelog.md).
+name: release-desde-changelog
+
+on:
+  workflow_call:
+    inputs:
+      imagenes:
+        description: 'JSON con las imágenes a publicar: [{"imagen": "app-api", "contexto": "backend"}]. Acepta "dockerfile" por imagen.'
+        type: string
+        required: true
+      changelog:
+        description: Ruta del changelog (Keep a Changelog, encabezados "## [X.Y.Z] - AAAA-MM-DD").
+        type: string
+        default: CHANGELOG.md
+      pyproject:
+        description: pyproject.toml cuya versión tiene que coincidir con la del changelog. Vacío = no se compara.
+        type: string
+        default: backend/pyproject.toml
+      environment:
+        description: Environment de GitHub del job que publica, para que espere una aprobación si tiene revisores. Vacío = sin espera.
+        type: string
+        default: ""
+      runner:
+        description: Runner (label de runs-on) donde corren los jobs. Vacío = ubuntu-latest. Para el scale set propio, pasar vars.SOLBEET_RUNNER.
+        type: string
+        default: ubuntu-latest
+      runner-amd64:
+        description: Igual que en imagen.yml.
+        type: string
+        default: ""
+      runner-arm64:
+        description: Igual que en imagen.yml.
+        type: string
+        default: ""
+    outputs:
+      version:
+        description: Versión más nueva del changelog (sin "v"); vacío si no hay ninguna.
+        value: ${{ jobs.plan.outputs.version }}
+      publicar:
+        description: '"true" si a esa versión le faltaba el tag.'
+        value: ${{ jobs.plan.outputs.publicar }}
+
+permissions:
+  contents: read
+
+concurrency:
+  # Una corrida por vez y sin cancelar la que está en curso: la segunda ya encuentra el tag.
+  group: release-desde-changelog-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  # Probado en tests/criterios/test_release_desde_changelog.py.
+  plan:
+    name: plan
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      publicar: ${{ steps.plan.outputs.publicar }}
+      version: ${{ steps.plan.outputs.version }}
+      notas: ${{ steps.plan.outputs.notas }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # trae los tags
+      - name: Versión por publicar
+        id: plan
+        env:
+          CHANGELOG: ${{ inputs.changelog }}
+          PYPROJECT: ${{ inputs.pyproject }}
+          IMAGENES: ${{ inputs.imagenes }}
+        shell: python3 {0}
+        run: |
+          """Compara la versión más nueva del changelog con los tags y con pyproject.toml."""
+          import datetime as dt
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          SIN_PUBLICAR = "## [Sin publicar]"
+          ENCABEZADO = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$")
+
+
+          def fallar(motivo):
+              sys.exit(f"::error::{motivo}")
+
+
+          def numero(version):
+              return tuple(int(parte) for parte in version.split("."))
+
+
+          def leer(ruta):
+              try:
+                  return Path(ruta).read_text(encoding="utf-8")
+              except (OSError, UnicodeDecodeError) as error:
+                  fallar(f"{ruta}: no se pudo leer ({type(error).__name__})")
+
+
+          def version_de(linea, ruta):
+              encabezado = ENCABEZADO.match(linea.rstrip())
+              try:
+                  dt.date.fromisoformat(encabezado[2])
+              except (TypeError, ValueError):
+                  fallar(f"{ruta}: encabezado mal formado «{linea}» (va «## [X.Y.Z] - AAAA-MM-DD»)")
+              return encabezado[1]
+
+
+          def secciones(ruta):
+              """Pares (versión, texto) en el orden del archivo."""
+              salida = []
+              for bloque in re.split(r"^(?=## )", leer(ruta), flags=re.MULTILINE)[1:]:
+                  titulo, _, texto = bloque.partition("\n")
+                  if titulo.rstrip() != SIN_PUBLICAR:
+                      salida.append((version_de(titulo, ruta), texto.strip()))
+              versiones = [numero(version) for version, _ in salida]
+              if versiones != sorted(versiones, reverse=True):
+                  fallar(f"{ruta}: las versiones no están en orden, de la más nueva a la más vieja")
+              return salida
+
+
+          def version_de_pyproject(ruta):
+              proyecto = re.search(r"^\[project\]\n(.*?)(?=^\[|\Z)", leer(ruta), re.MULTILINE | re.DOTALL)
+              version = proyecto and re.search(r'^version\s*=\s*"([^"]+)"', proyecto[1], re.MULTILINE)
+              return version[1] if version else fallar(f"{ruta}: no tiene [project] version")
+
+
+          def tags():
+              salida = subprocess.run(["git", "tag", "--list"], check=True, capture_output=True, text=True).stdout
+              return [t[1:] for t in salida.split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+
+
+          def planear():
+              ruta = os.environ["CHANGELOG"]
+              if not json.loads(os.environ["IMAGENES"]):
+                  fallar("el input imagenes no trae ninguna imagen")
+              publicadas = secciones(ruta)
+              if not publicadas:
+                  print(f"{ruta} todavía no tiene versiones.")
+                  return "", "", False
+              version, notas = publicadas[0]
+              pyproject = os.environ["PYPROJECT"]
+              if pyproject and version_de_pyproject(pyproject) != version:
+                  fallar(f"{ruta} dice {version} y {pyproject} dice {version_de_pyproject(pyproject)}")
+              existentes = tags()
+              mayor = max(existentes, key=numero, default=version)
+              if numero(mayor) > numero(version):
+                  fallar(f"{ruta}: la versión más nueva es {version} y ya existe el tag v{mayor}")
+              return version, notas, version not in existentes
+
+
+          version, notas, publicar = planear()
+          if version:
+              print(f"{version}: {'falta publicarla' if publicar else 'ya tiene tag, no hay nada que publicar'}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as salida:
+              salida.write(f"version={version}\n")
+              salida.write(f"notas={json.dumps(notas)}\n")
+              salida.write(f"publicar={'true' if publicar else 'false'}\n")
+
+  imagenes:
+    name: imagenes (${{ matrix.imagen.imagen }})
+    needs: plan
+    if: needs.plan.outputs.publicar == 'true'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        imagen: ${{ fromJSON(inputs.imagenes) }}
+    uses: ./.github/workflows/imagen.yml
+    with:
+      imagen: ${{ matrix.imagen.imagen }}
+      contexto: ${{ matrix.imagen.contexto }}
+      dockerfile: ${{ matrix.imagen.dockerfile || '' }}
+      runner: ${{ inputs.runner }}
+      runner-amd64: ${{ inputs.runner-amd64 }}
+      runner-arm64: ${{ inputs.runner-arm64 }}
+
+  # El único job que puede escribir en el repo. Sin `if`: con una imagen fallida se saltea.
+  publicar:
+    name: publicar
+    needs: [plan, imagenes]
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Login a ghcr.io
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Versión, tag y release
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRO: ghcr.io/${{ github.repository_owner }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          NOTAS: ${{ needs.plan.outputs.notas }}
+          IMAGENES: ${{ inputs.imagenes }}
+        shell: python3 {0}
+        run: |
+          """Pone la versión a las imágenes ya publicadas y, al final, crea el tag y el release."""
+          import json
+          import os
+          import subprocess
+          import sys
+          import urllib.error
+          import urllib.request
+
+          TAG = f"v{os.environ['VERSION']}"
+          SHA = os.environ["GITHUB_SHA"]
+          REPO = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
+
+
+          def pedir(ruta, datos=None):
+              pedido = urllib.request.Request(
+                  f"{REPO}/{ruta}",
+                  data=json.dumps(datos).encode() if datos else None,
+                  headers={
+                      "Authorization": f"Bearer {os.environ['TOKEN']}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urllib.request.urlopen(pedido, timeout=30) as respuesta:
+                  return json.load(respuesta)
+
+
+          def existe_el_tag():
+              try:
+                  pedir(f"git/ref/tags/{TAG}")
+              except urllib.error.HTTPError as error:
+                  if error.code == 404:
+                      return False
+                  raise
+              return True
+
+
+          def versionar(imagen):
+              base = f"{os.environ['REGISTRO']}/{imagen}"
+              origen, destino = f"{base}:sha-{SHA[:7]}", f"{base}:{os.environ['VERSION']}"
+              print(f"{origen} -> {destino}", flush=True)
+              subprocess.run(["docker", "buildx", "imagetools", "create", "--tag", destino, origen], check=True)
+
+
+          if existe_el_tag():
+              sys.exit(f"::error::El tag {TAG} ya existe: no se toca ni se vuelve a publicar.")
+          for definicion in json.loads(os.environ["IMAGENES"]):
+              versionar(definicion["imagen"])
+          release = pedir(
+              "releases",
+              {"tag_name": TAG, "target_commitish": SHA, "name": TAG, "body": json.loads(os.environ["NOTAS"])},
+          )
+          print(f"Publicado: {release['html_url']}")

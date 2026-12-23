@@ -34,6 +34,9 @@ scripts/lint-workflows.sh
 # 2. Lógica de pr-hygiene (12 casos, incluidos los que deben fallar)
 uv run --no-project --with pyyaml==6.0.2 python tests/hygiene/test_pr_hygiene.py
 
+# 1b. Gates y ruleset dicen lo mismo
+uv run --no-project --with pyyaml==6.0.2 python scripts/verificar_gates.py --asesor selftest-asesor.yml
+
 # 2b. Veredictos de gates.yml (squawk, contrato, dependencias; heredado vs nuevo)
 uv run --no-project --with pyyaml==6.0.2 python tests/gates/test_gates.py
 
@@ -42,6 +45,17 @@ uv run --no-project --with pyyaml==6.0.2 python tests/guardia/test_guardia.py
 
 # 2d. Rojo → verde de punta a punta sobre el fixture (necesita uv y red la primera vez)
 uv run --no-project --with pyyaml==6.0.2 python tests/rojo_verde/test_rojo_verde.py
+
+# 2e. Mutación informativa de punta a punta (uv y mutmut; la API de GitHub es un servidor local)
+uv run --no-project --with pyyaml==6.0.2 python tests/mutacion/test_mutacion.py
+
+# 2g. agents-md.yml: versión declarada, llamada a uvx (falso en el PATH), token y contrato
+uv run --no-project --with pyyaml==6.0.2 python tests/agents_md/test_agents_md.py
+
+# 2f. Matriz por criterio: scripts/criterios.py y el job criterios de punta a punta (uv y pytest)
+uv run --directory tests/criterios --frozen pytest
+#     Después de editar scripts/criterios.py, actualizar la copia de gates.yml:
+python3 scripts/incrustar-criterios.py
 
 # 3. Fixture backend (los mismos comandos que el job backend)
 (cd tests/fixture/backend && uv sync --frozen && uv run --frozen ruff check . \
