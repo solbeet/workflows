@@ -15,11 +15,14 @@ Licencia: propietaria ([`LICENSE`](LICENSE), [ADR 0005](docs/decisiones/0005-lic
 | [`python-react.yml`](.github/workflows/python-react.yml) | CI de backend Python con uv (ruff, pyright, pytest) y frontend Node con npm (lint, typecheck, test, build) | `backend`, `frontend` |
 | [`claude-review.yml`](.github/workflows/claude-review.yml) | Revisor independiente de PRs con `anthropics/claude-code-action`: spec, tests, bugs y seguridad, evidencia. Deja comentarios inline y un resumen con veredicto | `review` |
 | [`pr-hygiene.yml`](.github/workflows/pr-hygiene.yml) | Secciones de evidencia en el cuerpo del PR, aviso por diff grande, archivos `.rej`, marcadores de conflicto y escaneo de secretos con gitleaks | `hygiene`, `secret-scan` |
-| [`imagen.yml`](.github/workflows/imagen.yml) | Construye y publica la imagen de un servicio en `ghcr.io/<owner>/<imagen>` con tag = versión semver sin `v` y `sha-<sha7>` (sin `latest`); el sha completo va como label y anotación `org.opencontainers.image.revision` (outputs `tag` y `revision`). Usa el `GITHUB_TOKEN` con `packages: write` | `imagen` (no es check requerido) |
-| [`gates.yml`](.github/workflows/gates.yml) | Gates sobre el diff del PR (fase V): cobertura de las líneas cambiadas, migraciones (pytest-alembic + squawk), contrato de la API (Schemathesis) y dependencias vulnerables (OSV-Scanner). Solo frena lo que introduce el PR | `cobertura-cambio`, `migraciones`, `contrato`, `dependencias` |
+| [`imagen.yml`](.github/workflows/imagen.yml) | Construye y publica la imagen de un servicio en `ghcr.io/<owner>/<imagen>` con tag = versión semver sin `v` y `sha-<sha7>` (sin `latest`); el sha completo va como label y anotación `org.opencontainers.image.revision` (outputs `tag` y `revision`). Construye con QEMU en un runner o, con `runner-arm64`, cada arquitectura en su runner nativo. Usa el `GITHUB_TOKEN` con `packages: write` | `imagen` (no es check requerido) |
+| [`release-desde-changelog.yml`](.github/workflows/release-desde-changelog.yml) | Publica la versión más nueva del `CHANGELOG.md` cuando no tiene tag: construye las imágenes con `imagen.yml` y, con todas arriba, les pone la versión y crea el tag `vX.Y.Z` y el GitHub Release. Nadie empuja tags a mano | `plan`, `imagenes (<imagen>) / imagen`, `publicar` (no son checks requeridos) |
+| [`gates.yml`](.github/workflows/gates.yml) | Gates sobre el diff del PR (fase V): cobertura de las líneas cambiadas, migraciones (pytest-alembic + squawk), contrato de la API (Schemathesis) y dependencias vulnerables (OSV-Scanner). Solo frena lo que introduce el PR. Más la matriz por criterio de la necesidad (informativa) | `cobertura-cambio`, `migraciones`, `contrato`, `dependencias`, `criterios` |
 | [`guardia-tests.yml`](.github/workflows/guardia-tests.yml) | Guardia de tests (fase V): frena el PR que borra, debilita o saltea tests existentes, o toca tests de aceptación, salvo dale de una persona (label) | `tests` |
 | [`rojo-verde.yml`](.github/workflows/rojo-verde.yml) | Rojo → verde (fase V): cada test nuevo de Python tiene que fallar sin el cambio y pasar con él | `rojo-verde` |
-| [`selftest.yml`](.github/workflows/selftest.yml) | Uso interno: lintea los workflows y los ejecuta contra el fixture de `tests/fixture/` | — |
+| [`mutacion.yml`](.github/workflows/mutacion.yml) | Mutación informativa (fase V): puntaje de mutmut sobre los archivos de Python del diff y los mutantes que los tests no detectaron, en un comentario del PR; no bloquea | `mutacion` |
+| [`agents-md.yml`](.github/workflows/agents-md.yml) | Verifica que el bloque «Cómo se programa» de `AGENTS.md` sea igual a lo que genera la versión del método que declara (la lee del marcador del bloque) y que `CLAUDE.md` apunte a `AGENTS.md` sin repetir reglas. Necesita el secreto `METODO_LECTURA_TOKEN` | `verificar` (no es check requerido) |
+| [`selftest.yml`](.github/workflows/selftest.yml), [`selftest-asesor.yml`](.github/workflows/selftest-asesor.yml) | Uso interno: lintean los workflows y los ejecutan contra el fixture de `tests/fixture/`. El segundo no bloquea | — |
 
 ## Requisitos (repo cliente)
 
@@ -79,6 +82,7 @@ jobs:
 
 | Input | Tipo | Default | Obligatorio | Descripción |
 |---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) de todos los jobs. Vacío = `ubuntu-latest`. Ver «Elegir dónde corre». |
 | `backend-dir` | string | `backend` | no | Directorio con `pyproject.toml` y `uv.lock`. |
 | `frontend-dir` | string | `frontend` | no | Directorio con `package.json` y `package-lock.json`. Vacío (`""`) = el job `frontend` se saltea. |
 | `python-version` | string | `""` | no | Versión de Python. Vacío = `.python-version` del backend; si no hay, el de la raíz; si no hay, `3.12`. |
@@ -96,6 +100,7 @@ Pasos del job `backend`: `uv sync --frozen` → `ruff check` → `ruff format --
 
 | Input | Tipo | Default | Obligatorio | Descripción |
 |---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) de todos los jobs. Vacío = `ubuntu-latest`. Ver «Elegir dónde corre». |
 | `model` | string | `""` | no | Modelo, se pasa como `--model`. Vacío = el default de la action. |
 | `max-turns` | number | `30` | no | Límite de turnos del agente revisor (acota costo y tiempo). |
 
@@ -112,12 +117,15 @@ El revisor tiene permitido: comentarios inline, `gh pr comment`, `gh pr diff`, `
 
 | Input | Tipo | Default | Obligatorio | Descripción |
 |---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) de todos los jobs. Vacío = `ubuntu-latest`. Ver «Elegir dónde corre». |
 | `required-sections` | string (multilínea) | `## Qué cambia y por qué`<br>`## Evidencia` | no | Encabezados que debe tener el cuerpo del PR, uno por línea. Coinciden con la plantilla de PR de `solbeet-template`. Vacío = no se controla el cuerpo. |
 | `require-section-content` | boolean | `true` | no | Cada sección requerida debe tener texto además del encabezado (los comentarios HTML `<!-- -->` no cuentan). |
 | `max-diff-lines` | number | `400` | no | Si las líneas cambiadas superan este número se emite un aviso (no falla). `0` = sin aviso. |
 | `diff-exclude` | string | `*.lock package-lock.json pnpm-lock.yaml yarn.lock` | no | Patrones que no cuentan para el tamaño del diff, en cualquier directorio. |
 
 Secretos: ninguno. Outputs: ninguno. Permisos: `contents: read`.
+
+Los PRs cuyo autor es `dependabot[bot]` quedan eximidos solo de la exigencia de secciones en el cuerpo (Dependabot genera el cuerpo y no las trae). El resto de los controles, incluido `secret-scan`, aplica igual.
 
 Qué falla y qué avisa:
 
@@ -137,6 +145,7 @@ Cuatro checks pensados para ser requeridos antes de prender el merge automático
 
 | Input | Tipo | Default | Obligatorio | Descripción |
 |---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) de todos los jobs. Vacío = `ubuntu-latest`. Ver «Elegir dónde corre». |
 | `backend-dir` | string | `backend` | no | Directorio con `pyproject.toml` y `uv.lock`. |
 | `python-version` | string | `""` | no | Igual que en `python-react.yml`. |
 | `postgres` | boolean | `false` | no | Postgres para los tests de `cobertura-cambio` (exporta `DATABASE_URL`). `migraciones` y `contrato` lo levantan siempre. |
@@ -149,8 +158,9 @@ Cuatro checks pensados para ser requeridos antes de prender el merge automático
 | `contract-max-examples` | number | `30` | no | Casos por operación en Schemathesis. |
 | `contract-checks` | string | `not_a_server_error,response_schema_conformance,content_type_conformance` | no | Checks de Schemathesis. |
 | `vuln-min-severity` | number | `7` | no | CVSS desde el que una vulnerabilidad nueva con arreglo frena. |
+| `criterios-dir` | string | `""` | no | Directorio donde el job `criterios` corre la suite con pytest (`pyproject.toml` y `uv.lock`). Vacío = `backend-dir`. |
 
-Secretos: ninguno. Permisos: `contents: read`. Output del job `migraciones`: `destructiva` (`true` si una migración nueva tiene una operación de las reglas que frenan; señal para clasificar el PR como zona alta).
+Secretos: ninguno. Permisos: `contents: read`; el job `criterios` pide además `issues: read` para leer la necesidad, así que **el caller tiene que dar `contents: read` e `issues: read`** (si no, GitHub rechaza el workflow entero al arrancar). Output del job `migraciones`: `destructiva` (`true` si una migración nueva tiene una operación de las reglas que frenan; señal para clasificar el PR como zona alta).
 
 | Job | Qué hace | Frena si | Avisa (no frena) |
 |---|---|---|---|
@@ -158,6 +168,19 @@ Secretos: ninguno. Permisos: `contents: read`. Output del job `migraciones`: `de
 | `migraciones` | si hay `alembic.ini`: SQL offline de cada revisión nueva + squawk; pytest-alembic (`single_head_revision`, `upgrade`, `up_down_consistency`, `model_definitions_match_ddl`) contra Postgres | una migración nueva borra, renombra o cambia el tipo de algo existente; una prueba de pytest-alembic falla con el PR y pasaba en la base | locks largos, timeouts, estilo; pruebas que ya fallaban en la base |
 | `contrato` | levanta la base y el PR en el runner (Postgres + `alembic upgrade head` + uvicorn) y corre Schemathesis sobre los dos | un fallo de contrato (5xx, respuesta fuera del esquema) que no está en la base | fallos heredados; antes de declarar uno nuevo se reenvía a la base la misma petición y se insiste en esa operación |
 | `dependencias` | OSV-Scanner sobre los lockfiles del PR y de la base | una vulnerabilidad nueva con CVSS ≥ `vuln-min-severity` y versión arreglada | nuevas sin arreglo o de menor severidad; heredadas |
+| `criterios` | corre la suite de `criterios-dir` con JUnit, lee los criterios de la necesidad que cierra el PR y arma la matriz por criterio (abajo) | la suite no corrió ningún test (`sin_tests_corridos`, aunque pytest salga 0 o 5); un criterio sin un `test_ca_<issue>_<n>_*` del PR que haya pasado (`criterios_sin_evidencia`); no se pudo medir (`neutral`, `no_medido`) | — |
+
+#### Matriz por criterio (job `criterios`)
+
+Informativo en esta versión: cada repo decide cuándo lo pone en su ruleset. Lo cuenta un script, sin modelo ([`scripts/criterios.py`](scripts/criterios.py), [ADR 0010](docs/decisiones/0010-matriz-por-criterio.md)):
+
+1. La necesidad es el issue que cierra el PR (`Closes #N`, `Fixes owner/repo#N`, …). Sus criterios son los bullets `- [ ]` (o `- [x]`) de primer nivel bajo el primer encabezado que diga «criterio»; el criterio `n` es el `n`-ésimo bullet.
+2. Cada criterio necesita al menos un test `test_ca_<issue>_<n>_*` en las líneas que agrega el PR (Python, JS o lo que sea: se busca el nombre).
+3. Estado por criterio: **RUNTIME** si pasó contra un ambiente (el `resultado.json` de la verificación en staging, `e2e.criterios`, sin fallos de ese criterio); **CODE** si su test del PR pasó en la suite del job; **SIN-EVIDENCIA** si no.
+4. Resultado: `verde` si todos los criterios son RUNTIME o CODE; `rojo` con `sin_tests_corridos` o `criterios_sin_evidencia` (nombra cada criterio); `neutral` con `no_medido` si el PR no cierra ninguna necesidad, si no se pudo leer o si no tiene criterios legibles. GitHub Actions no tiene conclusión neutral para un job: `neutral` termina en failure para no contar nunca como verde; el motivo lo distingue.
+5. La matriz sale en el resumen del job y como artefacto `criterios-<criterios-dir>` (`criterios-matriz.json`, esquema 1). En el PR el estado RUNTIME no aparece todavía (el cambio llega a staging después del merge); quien tenga el `resultado.json` de staging corre el script con `RUNTIME_RESULTADO=<ruta>` para rearmarla.
+
+El cuerpo del PR se lee del evento: si se edita el `Closes`, hay que volver a correr el job.
 
 Herramientas fijadas: squawk 2.66.0 y OSV-Scanner 2.6.0 (binarios con SHA-256), coverage 7.16.2, diff-cover 10.6.0, pytest-alembic 0.13.0, Schemathesis 4.28.0, uvicorn 0.53.0 (por PyPI, versión exacta). El cliente no tiene que declararlas en sus dependencias.
 
@@ -167,6 +190,7 @@ Un agente que no logra pasar un test tiende a cambiar el test (ImpossibleBench, 
 
 | Input | Tipo | Default | Obligatorio | Descripción |
 |---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) de todos los jobs. Vacío = `ubuntu-latest`. Ver «Elegir dónde corre». |
 | `test-paths` | string (multilínea) | `tests/*`, `*/tests/*`, `test_*.py`, `conftest.py`, `*.test.*`, `*.spec.*`, … | no | Patrones fnmatch de archivos de tests. |
 | `acceptance-dir` | string | `tests/aceptacion` | no | Carpeta de tests de aceptación (en cualquier nivel). |
 | `override-label` | string | `tests-con-dale` | no | Label del dale humano. |
@@ -191,6 +215,7 @@ Un test nuevo tiene que demostrar que prueba el cambio: con el código de la bas
 
 | Input | Tipo | Default | Obligatorio | Descripción |
 |---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) de todos los jobs. Vacío = `ubuntu-latest`. Ver «Elegir dónde corre». |
 | `backend-dir` | string | `backend` | no | Directorio con `pyproject.toml` y `uv.lock`. |
 | `python-version` | string | `""` | no | Igual que en `python-react.yml`. |
 | `postgres` | boolean | `false` | no | Postgres para los tests (exporta `DATABASE_URL`). |
@@ -211,7 +236,119 @@ Cómo funciona: lista los tests nuevos del PR (funciones `test*` y métodos `tes
 
 Hoy solo Python (pytest) dentro de `backend-dir`; un parametrizado cuenta como rojo en la base si falla al menos un caso.
 
+### `mutacion.yml`
+
+Mide si los tests del cambio detectan fallas. Toma los archivos de Python que el PR agrega o modifica (sin tests ni config), les inyecta mutaciones con [mutmut](https://github.com/boxed/mutmut) y corre los tests contra cada mutante; los que no detectan «sobreviven». **Es informativo**: el job no falla por el puntaje ni por un error de la herramienta. Solo con `pull_request` ([ADR 0009](docs/decisiones/0009-mutacion-informativa.md)).
+
+| Input | Tipo | Default | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) de los jobs. Ver «Elegir dónde corre». |
+| `backend-dir` | string | `backend` | no | Directorio con `pyproject.toml` y `uv.lock`. |
+| `python-version` | string | `""` | no | Igual que en `python-react.yml`. |
+| `postgres` | boolean | `false` | no | Postgres para los tests (exporta `DATABASE_URL`). |
+| `postgres-image` | string | `postgres:17` | no | Imagen del servicio Postgres. |
+| `max-minutes` | number | `10` | no | Tope de la corrida de mutmut. Si se agota, el comentario dice «incompleto» y mide lo que alcanzó. |
+| `max-survivors` | number | `20` | no | Cuántos mutantes sobrevivientes se muestran (el puntaje cuenta todos). |
+| `mutmut-version` | string | `3.8.0` | no | Versión exacta de mutmut. |
+| `test-paths` | string (multilínea) | patrones de tests de Python | no | Archivos que son tests (no se mutan). |
+| `ignore-paths` | string (multilínea) | docs, config, lockfiles, migraciones | no | Archivos que no se mutan. |
+
+Outputs: `puntaje` (0 a 100) y `sobrevivientes`; vacíos si no se pudo medir.
+
+Permisos del caller: `contents: read` y `pull-requests: write` (para el comentario). En PRs desde forks el token es de solo lectura: no hay comentario, el informe queda en el resumen del job.
+
+Qué deja: un único comentario por PR (se actualiza en cada push) que empieza con `<!-- solbeet-mutacion -->`: puntaje (mutantes detectados sobre los medidos), cuántos sobrevivieron, el diff de cada sobreviviente y una línea de datos en JSON para medir. El revisor con Claude lo lee como dato si está al momento de revisar; no lo espera.
+
+No aplica (verde, sin comentario) si el PR no cambia código de Python fuera de los tests, o si el repo ya configura mutmut en `[tool.mutmut]` (para no pisar su configuración). Hoy solo Python: Stryker (JS/TS) no está. Límite de mutmut 3.8.0: no muta funciones con decorador, así que las rutas de FastAPI (`@app.get`) no generan mutantes; se mide la lógica en funciones sin decorar.
+
+### `agents-md.yml`
+
+Corre `metodo agents-md verificar` ([solbeet-metodo#32](https://github.com/solbeet/solbeet-metodo/issues/32)): compara el bloque «Cómo se programa» de `AGENTS.md` con lo que genera el método para la versión que el propio bloque declara (`<!-- metodo:agents-md version=X.Y.Z ... -->`), y revisa que `CLAUDE.md` apunte a `AGENTS.md`. No tiene input de versión: la CLI y las reglas salen del tag `vX.Y.Z` que dice el marcador. Para subir de versión se regenera el bloque con el comando que imprime el propio check ([ADR 0011](docs/decisiones/0011-agents-md-con-token-de-lectura.md)).
+
+| Input | Tipo | Default | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) del job. Ver «Elegir dónde corre». |
+
+| Secreto | Obligatorio | Descripción |
+|---|---|---|
+| `METODO_LECTURA_TOKEN` | sí, para que mida | Token de solo lectura de `solbeet/solbeet-metodo`, que es privado: el `GITHUB_TOKEN` del repo que llama no lo lee. Sin él (o en PRs de forks) el check termina en `no_medido`, código 3: nunca pasa sin comparar. |
+
+Outputs: ninguno. Permisos: `contents: read`. Resultado: `ok` (0); `diverge` o `incompleto` (1, con el diff y el comando para regenerar); `no_medido` (3, con el motivo). No es check requerido: lo decide una persona.
+
+### `imagen.yml`
+
+| Input | Tipo | Default | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner de los jobs (ver «Elegir dónde corre»). |
+| `imagen` | string | — | sí | Nombre de la imagen sin registry ni tag. |
+| `contexto` | string | `backend` | no | Directorio de contexto del build. |
+| `dockerfile` | string | `""` | no | Ruta del Dockerfile. Vacío = `<contexto>/Dockerfile`. |
+| `plataformas` | string | `linux/amd64,linux/arm64` | no | Plataformas, separadas por coma. |
+| `runner-amd64` | string | `""` | no | Runner para construir `linux/amd64` nativo. Vacío = el input `runner`. |
+| `runner-arm64` | string | `""` | no | Runner arm64 para construir `linux/arm64` nativo. Vacío = QEMU. |
+| `publicar` | boolean | `true` | no | `false` = solo construye (prueba del Dockerfile en un PR). |
+
+Dos modos, con el mismo job `imagen`, los mismos tags (`X.Y.Z` y `sha-<sha7>`, nunca `latest`) y las mismas anotaciones de revisión:
+
+- **QEMU** (default, el de siempre): un solo runner construye todas las plataformas. Es lo que pasa si `runner-arm64` está vacío, si hay una sola plataforma o si alguna plataforma no tiene runner.
+- **Nativo**: con más de una plataforma y un runner para cada una, el job `construir (linux-<arq>)` corre en cada runner, publica la imagen por digest y `imagen` arma el índice multi-arch con `docker buildx imagetools create`. Si una construcción falla, el rojo queda en `construir` y `imagen` se saltea. Con `publicar: false` solo corren las construcciones.
+
+Pasar al modo nativo es agregar `runner-arm64: ${{ vars.SOLBEET_RUNNER_ARM64 }}` en el caller (variable vacía = QEMU); volver es vaciar la variable. El runner arm64 tiene que traer Docker.
+
+### `release-desde-changelog.yml`
+
+| Input | Tipo | Default | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `imagenes` | string | — | sí | JSON: `[{"imagen": "app-api", "contexto": "backend"}]`. Acepta `dockerfile` por imagen. |
+| `changelog` | string | `CHANGELOG.md` | no | Ruta del changelog. Encabezados `## [X.Y.Z] - AAAA-MM-DD`, de la más nueva a la más vieja. |
+| `pyproject` | string | `backend/pyproject.toml` | no | Su versión tiene que coincidir con la del changelog. Vacío = no se compara. |
+| `environment` | string | `""` | no | Environment del job que publica, si tiene revisores. En repos privados los revisores piden plan Enterprise. |
+| `runner`, `runner-amd64`, `runner-arm64` | string | como en `imagen.yml` | no | Runners de los jobs. |
+
+Outputs: `version` y `publicar`. Permisos: el caller da `contents: write` y `packages: write`; el reutilizable usa `contents: write` solo en el job `publicar`. Ejemplo: [`examples/release.yml`](examples/release.yml).
+
+Si falla una imagen, no hay tag ni release y el próximo push a `main` reintenta. Falla sin construir nada si la versión no coincide con `pyproject`, si ya hay un tag mayor o si un encabezado está mal formado.
+
+Para pasar un repo que publica con tags a mano:
+
+1. Verificar que la versión más nueva de su `CHANGELOG.md` ya tenga tag. Si no lo tiene, se publica en el primer push.
+2. En un mismo PR, agregar `release.yml` y quitar `on: push: tags` de `imagenes.yml`. El tag que crea este workflow no dispara otros (lo crea el `GITHUB_TOKEN`).
+
+## Elegir dónde corre (`runner`)
+
+Todos los workflows reutilizables aceptan el input `runner` (string, default `ubuntu-latest`): es el label que usan sus jobs en `runs-on`. Los nombres de los jobs y de los checks no dependen del runner, así que cambiarlo no toca los rulesets.
+
+La forma recomendada es fijarlo con una variable de la organización (`SOLBEET_RUNNER`) y pasarla en cada caller. Con la variable sin definir (o vacía) corre en el runner hosted de siempre:
+
+```yaml
+jobs:
+  ci:
+    uses: solbeet/workflows/.github/workflows/python-react.yml@v1
+    with:
+      runner: ${{ vars.SOLBEET_RUNNER || 'ubuntu-latest' }}
+```
+
+- Pasar al scale set propio: definir `SOLBEET_RUNNER` con el nombre del scale set. Volver a hosted: borrar la variable o ponerle `ubuntu-latest`. No hay que tocar ningún repo.
+- Un input sirve para todos los jobs del workflow (por ejemplo `backend` y `frontend` de `python-react.yml`).
+- Advertencia: no usar runners self-hosted en repos públicos que reciban PRs de forks. Un PR de un fork ejecuta código ajeno en el runner. En esos repos dejar `ubuntu-latest`.
+- El runner propio tiene que traer lo que el job espera (Docker para `imagen.yml`, `python3`, `git`, `curl`); los workflows no lo instalan.
+
 ## Checks requeridos
+
+Lo que conviene exigir es **un gate por workflow**: `ci-gate` y `pr-hygiene-gate`, que ya vienen en los ejemplos. El gate depende de todos los jobs del workflow y falla si alguno falla o se cancela; su nombre no cambia aunque cambien los de adentro. Usa la acción [`ci-gate`](.github/actions/ci-gate/action.yml):
+
+```yaml
+  ci-gate:
+    if: always()        # sin esto, un job que falla saltea el gate y GitHub lo cuenta como aprobado
+    needs: [ci]         # todos los demás jobs del workflow
+    runs-on: ubuntu-latest
+    steps:
+      - uses: solbeet/workflows/.github/actions/ci-gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+```
+
+Un workflow obligatorio no puede filtrar su `pull_request` con `paths`: el check no aparecería en los PRs que no tocan esas rutas. El orden para pasar un repo de los nombres de abajo a los gates, sin trabar PRs, está en el [ADR 0012](docs/decisiones/0012-gate-por-workflow.md). Los nombres de abajo siguen funcionando.
 
 Cuando un workflow llama a otro, GitHub nombra cada check como `<job del que llama> / <job del reutilizable>`. Con los ejemplos de `examples/` quedan:
 
@@ -224,6 +361,9 @@ Cuando un workflow llama a otro, GitHub nombra cada check como `<job del que lla
 | `solbeet / cobertura-cambio`, `solbeet / migraciones`, `solbeet / contrato`, `solbeet / dependencias` | sí, antes de prender el merge automático (con `examples/gates.yml`, cuyo job se llama `solbeet`) |
 | `solbeet / tests` | sí, antes de prender el merge automático (con `examples/guardia-tests.yml`) |
 | `solbeet / rojo-verde` | sí, antes de prender el merge automático (con `examples/rojo-verde.yml`) |
+| `solbeet / mutacion` | **no**: es informativo hasta medirlo en 20 PRs (ADR 0009) |
+| `solbeet / criterios` | **no** por ahora: entra como informativo y cada repo lo exige cuando decida (ADR 0010) |
+| `agents-md / verificar` | **no** por ahora (con `examples/agents-md.yml`): necesita el secreto `METODO_LECTURA_TOKEN` y los forks no lo reciben |
 | `claude-review / review` | **no**: es informativo. Depende de un servicio externo y de secretos que los forks no reciben |
 
 Si el repo cliente le pone otro id (o `name:`) al job que llama, la primera parte del nombre cambia. Los nombres de los jobs de este repo (`backend`, `frontend`, `review`, `hygiene`, `secret-scan`) son parte del contrato y solo cambian en una versión mayor.
@@ -245,5 +385,5 @@ Procedimiento completo en [`docs/desarrollo.md`](docs/desarrollo.md#publicar-una
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Componentes, flujo, qué consume y qué entrega, límites |
 | [`docs/desarrollo.md`](docs/desarrollo.md) | Entorno, pruebas, cómo probar un cambio de punta a punta, publicar una versión, problemas comunes |
 | [`docs/estado.md`](docs/estado.md) | Qué funciona y cómo se verificó, qué no se probó, pendientes |
-| [`docs/decisiones/`](docs/decisiones/) | ADRs: [0001 repo público](docs/decisiones/0001-repo-publico.md), [0002 nombres de jobs y versionado](docs/decisiones/0002-contrato-de-nombres-y-versionado.md), [0003 escáner de secretos y versiones fijadas](docs/decisiones/0003-escaner-de-secretos-y-versiones-fijadas.md), [0004 revisor con Claude](docs/decisiones/0004-revisor-con-claude.md), [0005 licencia propietaria](docs/decisiones/0005-licencia-propietaria.md) |
+| [`docs/decisiones/`](docs/decisiones/) | ADRs: [0001 repo público](docs/decisiones/0001-repo-publico.md), [0002 nombres de jobs y versionado](docs/decisiones/0002-contrato-de-nombres-y-versionado.md), [0003 escáner de secretos y versiones fijadas](docs/decisiones/0003-escaner-de-secretos-y-versiones-fijadas.md), [0004 revisor con Claude](docs/decisiones/0004-revisor-con-claude.md), [0005 licencia propietaria](docs/decisiones/0005-licencia-propietaria.md), [0010 matriz por criterio](docs/decisiones/0010-matriz-por-criterio.md), [0012 gate por workflow](docs/decisiones/0012-gate-por-workflow.md), [0013 release desde el changelog](docs/decisiones/0013-release-desde-el-changelog.md) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Cambios por versión |
