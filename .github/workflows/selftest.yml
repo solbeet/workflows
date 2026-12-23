@@ -69,6 +69,9 @@ jobs:
       - name: Casos de pr-hygiene
         run: uv run --no-project --with pyyaml==6.0.2 python tests/hygiene/test_pr_hygiene.py
 
+      - name: Casos del plan de imagen (nativo por arquitectura o QEMU)
+        run: uv run --no-project --with pyyaml==6.0.2 python tests/imagen/test_imagen_plan.py
+
       - name: Casos de gates (veredictos de squawk, contrato y dependencias)
         run: uv run --no-project --with pyyaml==6.0.2 python tests/gates/test_gates.py
 
@@ -77,6 +80,15 @@ jobs:
 
       - name: Casos de rojo → verde (uv y pytest de verdad sobre el fixture)
         run: uv run --no-project --with pyyaml==6.0.2 python tests/rojo_verde/test_rojo_verde.py
+
+      - name: Casos de mutación (uv y mutmut de verdad sobre el fixture)
+        run: uv run --no-project --with pyyaml==6.0.2 python tests/mutacion/test_mutacion.py
+
+      - name: Casos de agents-md (versión declarada, llamada a uvx con uvx falso, token, contrato)
+        run: uv run --no-project --with pyyaml==6.0.2 python tests/agents_md/test_agents_md.py
+
+      - name: Casos de criterios (matriz por criterio, suite sin tests, criterio faltante, todos presentes)
+        run: uv run --directory tests/criterios --frozen pytest
 
   ci:
     name: ci
@@ -90,6 +102,8 @@ jobs:
     # Ejercita el servicio Postgres y el salteo del job frontend con frontend-dir vacío.
     uses: ./.github/workflows/python-react.yml
     with:
+      # Un runner distinto del default prueba que el input `runner` se respeta.
+      runner: ubuntu-24.04
       backend-dir: tests/fixture/backend
       frontend-dir: ""
       postgres: true
@@ -99,39 +113,21 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/pr-hygiene.yml
 
-  gates:
-    name: gates
-    # Ejercita los cuatro jobs contra el fixture: cobertura del cambio, migraciones
-    # (el fixture no usa Alembic: tiene que saltear con aviso), contrato con la app
-    # del fixture levantada en el runner y dependencias sobre sus lockfiles.
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/gates.yml
-    with:
-      backend-dir: tests/fixture/backend
-      contract-app: app.main:app
+  selftest-gate:
+    name: selftest-gate
+    # El único check de este workflow que tiene que exigir el ruleset (ADR 0012). Un job
+    # nuevo va en `needs`; lo que solo informa va en selftest-asesor.yml.
+    if: always()
+    needs: [actionlint, hygiene-logic, ci, ci-postgres, pr-hygiene]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-  guardia-tests:
-    name: guardia-tests
-    # Corre la guardia sobre el propio PR: los PRs de este repo no tocan tests
-    # existentes salvo que lo digan, así que tiene que dar verde.
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/guardia-tests.yml
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-      actions: read
-
-  rojo-verde:
-    name: rojo-verde
-    # Sobre el propio PR: el backend del fixture rara vez gana tests nuevos, así que
-    # lo normal es "no aplica". Los casos que deben fallar están en hygiene-logic.
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/rojo-verde.yml
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-      actions: read
-    with:
-      backend-dir: tests/fixture/backend
+      - name: Gate
+        uses: ./.github/actions/ci-gate
+        with:
+          needs: ${{ toJSON(needs) }}

@@ -1,8 +1,52 @@
 # Estado
 
-Última actualización: 2026-10-13 · Sin publicar: v1.4.0 (`gates.yml`, V1) v1.5.0 (`guardia-tests.yml`, V2) y v1.6.0 (`rojo-verde.yml`, V3); ver abajo. Publicada: v1.3.0 (`imagen.yml` con la revisión completa como anotación del índice y outputs `tag`/`revision`; actionlint y selftest sin hallazgos; verificado en ghcr.io: el índice OCI de `ghcr.io/solbeet-pruebas/app-prueba-api:sha-fa1e676`, construido por `solbeet-pruebas/app-prueba` con `@v1` = v1.3.0, trae `org.opencontainers.image.revision` = sha completo, consultado por la API del registro; corrida multi-arch en menos de 2 min). Antes: v1.2.0 (multi-arquitectura)
+Última actualización: 2026-10-19 · Publicada: v1.8.0 (`mutacion.yml`, V12), tag creado el 2026-10-19 sobre c549e01; `v1` apunta a v1.8.0. Antes, también taggeadas: v1.7.0 (input `runner`, C3, y construcción nativa por arquitectura, C4; 2026-10-19, 556059f), v1.6.0 (`rojo-verde.yml`, V3; 2026-10-14), v1.5.0 (`guardia-tests.yml`, V2; 2026-10-13) y v1.4.0 (`gates.yml`, V1; 2026-10-13); ver abajo. v1.3.0 (`imagen.yml` con la revisión completa como anotación del índice y outputs `tag`/`revision`; actionlint y selftest sin hallazgos; verificado en ghcr.io: el índice OCI de `ghcr.io/solbeet-pruebas/app-prueba-api:sha-fa1e676`, construido por `solbeet-pruebas/app-prueba` con `@v1` = v1.3.0, trae `org.opencontainers.image.revision` = sha completo, consultado por la API del registro; corrida multi-arch en menos de 2 min). Antes: v1.2.0 (multi-arquitectura)
 
-## v1.6.0 (sin publicar): `rojo-verde.yml`
+## Sin publicar: `release-desde-changelog.yml` (C9)
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Plan y publicación, con git real, `docker` y API falsos | `uv run --directory tests/criterios --frozen pytest test_release_desde_changelog.py` | 18/18 |
+| Una imagen rota a propósito, en `solbeet-pruebas/app-prueba` | [corrida](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51152234050) | sin tag ni release |
+| La imagen arreglada, en el push siguiente | [corrida](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51152571488) | dos imágenes, tag y release `v0.0.1`, creados por `github-actions[bot]` |
+| Dos pushes más con la misma versión | [primero](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51153327181), [segundo](https://github.com/solbeet-pruebas/app-prueba/actions/runs/51153334134) | no publican |
+
+No verificado: el rechazo de un environment con revisores y la construcción nativa por arquitectura dentro del release. Falta adoptarlo en `solbeet-run` y `solbeet-plataforma`.
+
+## Sin publicar: gate por workflow (V25)
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Acción `ci-gate`, control de gates y ruleset | `uv run --directory tests/criterios --frozen pytest test_workflow_gates.py` | 30/30 |
+| Este repo contra su ruleset (exportado el 2026-12-22) | `scripts/verificar_gates.py --asesor selftest-asesor.yml` | sin diferencias; `selftest-gate` pendiente de agregar al ruleset |
+
+Pendiente: que una persona agregue `selftest-gate` al ruleset y que cada repo sume sus gates (orden en el ADR 0012).
+
+## Sin publicar: job `criterios` en `gates.yml` (V22)
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Script, un test por criterio de #33 | `uv run --directory tests/criterios --frozen pytest` (macOS, Python 3.12), GitHub y git con fakes | 30/30 en `test_criterios.py` |
+| Job de punta a punta, tres fixtures | `tests/criterios/test_criterios_workflow.py`: pasos del YAML con uv y pytest de verdad sobre el fixture, API de GitHub simulada | suite sin tests → rojo `sin_tests_corridos`; criterio 4 sin prueba → rojo nombrándolo; los cuatro presentes → verde, cuatro CODE y JSON |
+| Copia incrustada, permisos y ejemplo | mismos tests | copia = script; job con `contents`/`issues` de solo lectura; `examples/gates.yml` y `selftest / gates` dan `issues: read` |
+| actionlint | `scripts/lint-workflows.sh` | sin hallazgos |
+
+No verificado todavía: la corrida en un runner de GitHub (la hace `selftest / gates` en el PR); el estado RUNTIME con un `resultado.json` real de staging (probado con fixtures del esquema 1); la lectura de una necesidad en otro repo privado (el `GITHUB_TOKEN` solo ve el repo del PR: queda `no_medido`).
+
+## v1.8.0 (2026-10-19): `mutacion.yml`
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Cinco caminos con uv y mutmut 3.8.0 de verdad | `tests/mutacion/test_mutacion.py` sobre el fixture, API de GitHub simulada (macOS, bash 3.2) | 5/5: tests flojos → 50 % con los 2 sobrevivientes y su diff; tests completos → 100 %; tope agotado → «incompleto»; PR sin código → no aplica; repo con `[tool.mutmut]` → no aplica. La segunda corrida actualiza el comentario (un POST, un PATCH) |
+| Interrupción por SIGINT | mutmut interrumpido en plena corrida, local | sale con 0 y `mutmut results` sigue legible |
+
+No verificado: la corrida en un runner de GitHub (el `selftest / mutacion` del PR solo prueba «no aplica»); el tope real de 10 min con `timeout` de GNU (en local el tope se simula); el comentario contra la API real; la medición en 20 PRs que pide el ítem (el workflow deja el JSON para hacerla). Solo Python: falta Stryker. Hallazgo: mutmut 3.8.0 no muta funciones con decorador; las rutas de `tests/fixture/backend/app/main.py` no generaron ningún mutante (ver ADR 0009).
+
+## v1.7.0 (2026-10-19): input `runner` (C3)
+
+Los siete workflows reutilizables aceptan `runner` (default `ubuntu-latest`). Verificado: actionlint sin hallazgos y casos de `pr-hygiene` en verde en local; `selftest / ci-postgres` corre con `runner: ubuntu-24.04` y el resto con el default. No verificado: ejecución en un scale set propio (todavía no existe).
+
+## v1.6.0 (2026-10-14): `rojo-verde.yml`
 
 | Qué | Cómo | Resultado |
 |---|---|---|
@@ -12,7 +56,7 @@
 
 No verificado: el dale humano contra la API real (mismo código que la guardia, probado con la API simulada allá). Solo Python: vitest y jest quedan para más adelante.
 
-## v1.5.0 (sin publicar): `guardia-tests.yml`
+## v1.5.0 (2026-10-13): `guardia-tests.yml`
 
 | Qué | Cómo | Resultado |
 |---|---|---|
@@ -23,7 +67,7 @@ No verificado: el dale humano contra la API real (mismo código que la guardia, 
 
 No verificado: la vía de escape contra la API real de GitHub (requiere que una persona ponga el label; está cubierta con la API simulada).
 
-## v1.4.0 (sin publicar): `gates.yml`
+## v1.4.0 (2026-10-13): `gates.yml`
 
 Verificado en GitHub Actions, no solo local:
 

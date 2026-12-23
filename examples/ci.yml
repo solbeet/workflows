@@ -1,5 +1,5 @@
 # Ejemplo para un repo cliente: copiar a .github/workflows/ci.yml.
-# Checks resultantes: "ci / backend" y "ci / frontend" (ver README, "Checks requeridos").
+# Checks resultantes: "ci / backend", "ci / frontend" y "ci-gate" (ver README, "Checks requeridos").
 name: ci
 
 on:
@@ -17,3 +17,15 @@ jobs:
       backend-dir: backend
       frontend-dir: frontend
       # postgres: true   # descomentar si los tests necesitan base de datos (exporta DATABASE_URL)
+
+  # El check estable de este workflow: es el que conviene exigir en el ruleset. Falla si un
+  # job falla o se cancela. Un job nuevo se suma a `needs`.
+  ci-gate:
+    if: always()
+    needs: [ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: solbeet/workflows/.github/actions/ci-gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
