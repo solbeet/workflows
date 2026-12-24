@@ -13,6 +13,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - `agents-md.yml` (solbeet/solbeet-metodo#32): job `verificar`, no requerido. Corre `metodo agents-md verificar` con la versión del método que declara el marcador del bloque «Cómo se programa» de `AGENTS.md`; falla si el bloque difiere de lo generado, si falta o si `CLAUDE.md` no apunta a `AGENTS.md`, y termina en `no_medido` si no llega el secreto nuevo `METODO_LECTURA_TOKEN` (lectura de `solbeet-metodo`, repo privado). Input `runner`. [ADR 0011](docs/decisiones/0011-agents-md-con-token-de-lectura.md).
 - `examples/agents-md.yml` y `tests/agents_md/test_agents_md.py` (10 casos con un `uvx` falso y 8 revisiones del contrato, en `selftest / hygiene-logic`); `selftest / agents-md` de punta a punta, solo si el repo define `AGENTS_MD_SELFTEST=true`.
 
+### Corregido
+
+- `rojo-verde.yml` (#53): si una prueba nueva importaba código que no existe en la base, pytest cortaba y las demás pruebas nuevas quedaban como «pasa sin el cambio»: un PR correcto salía en rojo. Ahora corre cada archivo por separado, y una prueba que no corrió o se salteó en la base se informa como «no dio rojo sin el cambio». Tres casos nuevos en `tests/rojo_verde`.
+
 ## [1.9.0] - 2026-11-04
 
 Tag `v1.9.0` sobre 850a4fc (merge de #40), creado el 2026-11-04. El tag mayor `v1` apunta a v1.9.0.

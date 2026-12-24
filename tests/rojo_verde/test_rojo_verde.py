@@ -4,7 +4,8 @@ Copia ``tests/fixture/backend`` a repos git temporales, arma el commit de merge
 de un PR (HEAD^1 = base, HEAD^2 = punta) y corre los pasos del job con uv y
 pytest de verdad. Casos: un test nuevo que falla sin el cambio y pasa con él
 (verde), un test espejo que pasa igual sin el cambio (rojo), un PR solo de tests
-(no aplica) y un test nuevo que no pasa con el cambio (rojo).
+(no aplica), un test nuevo que no pasa con el cambio (rojo), un archivo que no
+importa en la base junto a otro (#53) y un test que la base saltea (rojo).
 
 Uso (desde la raíz del repo; necesita uv y red para el primer ``uv sync``):
 
@@ -59,6 +60,27 @@ client = TestClient(app)
 
 def test_suma_otra_vez() -> None:
     assert client.get("/sum", params={"a": 1, "b": 1}).json() == {"result": 2}
+'''
+
+TEST_SALTEADO = TEST_RESTA.replace("def test_resta() -> None:\n", '''def test_resta() -> None:
+    if client.get("/resta").status_code == 404:
+        pytest.skip("sin /resta")
+''').replace("from fastapi", "import pytest\nfrom fastapi", 1)
+
+RESTA_CON_AYUDA = RESTA.replace("return {\"result\": a - b}", "return {\"result\": restar(a, b)}") + '''
+
+def restar(a: int, b: int) -> int:
+    """Resta dos enteros."""
+    return a - b
+'''
+
+TEST_AYUDA = '''"""Importa una función que en la base no existe."""
+
+from app.main import restar
+
+
+def test_restar() -> None:
+    assert restar(5, 3) == 2
 '''
 
 
@@ -125,6 +147,10 @@ def main() -> int:
         Case("test espejo (pasa sin el cambio)", {"app/main.py": RESTA, "tests/test_espejo.py": TEST_ESPEJO}, False, "pasa sin el cambio"),
         Case("PR solo de tests: no aplica", {"tests/test_espejo.py": TEST_ESPEJO}, True, "no cambia código"),
         Case("test nuevo que no pasa con el cambio", {"app/main.py": RESTA, "tests/test_resta.py": TEST_RESTA.replace("== {\"result\": 2}", "== {\"result\": 3}")}, False, "no pasa con el cambio"),
+        # #53: el archivo que no importa en la base no puede tapar el rojo de los demás.
+        Case("un archivo nuevo no importa en la base", {"app/main.py": RESTA_CON_AYUDA, "tests/test_ayuda.py": TEST_AYUDA, "tests/test_resta.py": TEST_RESTA}, True, "fallan sin el cambio y pasan con él"),
+        Case("un archivo no importa y otro es espejo", {"app/main.py": RESTA_CON_AYUDA, "tests/test_ayuda.py": TEST_AYUDA, "tests/test_espejo.py": TEST_ESPEJO}, False, "test_suma_otra_vez pasa sin el cambio"),
+        Case("test nuevo salteado en la base", {"app/main.py": RESTA, "tests/test_resta.py": TEST_SALTEADO}, False, "no dio rojo sin el cambio"),
     ]
     failures = 0
     with tempfile.TemporaryDirectory() as root:
