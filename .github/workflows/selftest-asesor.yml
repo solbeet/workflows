@@ -32,6 +32,12 @@ jobs:
       contract-app: app.main:app
       criterios-dir: tests/criterios
 
+  reglas:
+    name: reglas
+    # Este repo no tiene reglas con ID: tiene que dar verde. Los casos que deben fallar
+    # están en tests/criterios/test_regla_con_caso.py.
+    uses: ./.github/workflows/regla-con-caso.yml
+
   guardia-tests:
     name: guardia-tests
     # Corre la guardia sobre el propio PR: los PRs de este repo no tocan tests
