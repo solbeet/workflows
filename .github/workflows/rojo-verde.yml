@@ -233,8 +233,7 @@ jobs:
         if: steps.nuevos.outputs.aplica == 'true'
         run: |
           # Sin mapfile: el mismo script se prueba con el bash 3.2 de macOS (tests/rojo_verde).
-          ids=()
-          while IFS= read -r l; do [ -n "$l" ] && ids+=("$l"); done < "$RUNNER_TEMP/nuevos.txt"
+          cut -d: -f1 "$RUNNER_TEMP/nuevos.txt" | sort -u > "$RUNNER_TEMP/archivos-nuevos.txt"
           # Base: código de HEAD^1 con los archivos de tests del PR encima.
           git worktree add --detach "$BASE_DIR" HEAD^1 >/dev/null
           while IFS= read -r f; do
@@ -242,22 +241,30 @@ jobs:
             mkdir -p "$BASE_DIR/$(dirname "$f")"
             cp "$f" "$BASE_DIR/$f"
           done < "$RUNNER_TEMP/archivos-test.txt"
-          correr() {  # dir junit
-            # --continue-on-collection-errors: un archivo que no importa en la base
-            # (porque usa código nuevo) cuenta como rojo y no corta el resto.
-            (cd "$1" && uv run --frozen pytest "${ids[@]}" -p no:cacheprovider -o addopts="" -q \
-              --continue-on-collection-errors --junitxml="$2") || true
+          correr() {  # dir prefijo-junit
+            # Un pytest por archivo: uno que no importa en la base (porque usa código nuevo)
+            # cuenta como rojo. Con todos los ids juntos, pytest no encuentra los de ese
+            # archivo y corta sin correr los demás, aun con --continue-on-collection-errors (#53).
+            local n=0 archivo l ids
+            while IFS= read -r archivo; do
+              n=$((n + 1)); ids=()
+              while IFS= read -r l; do
+                if [ "${l%%::*}" = "$archivo" ]; then ids+=("$l"); fi
+              done < "$RUNNER_TEMP/nuevos.txt"
+              (cd "$1" && uv run --frozen pytest "${ids[@]}" -p no:cacheprovider -o addopts="" -q \
+                --continue-on-collection-errors --junitxml="$2-$n.xml") < /dev/null || true
+            done < "$RUNNER_TEMP/archivos-nuevos.txt"
           }
           if [ -f "$BASE_DIR/$BACKEND_DIR/pyproject.toml" ] && (cd "$BASE_DIR/$BACKEND_DIR" && uv sync --frozen); then
             echo "::group::Tests nuevos contra la base (tienen que fallar)"
-            correr "$BASE_DIR/$BACKEND_DIR" "$RUNNER_TEMP/base.xml"
+            correr "$BASE_DIR/$BACKEND_DIR" "$RUNNER_TEMP/base"
             echo "::endgroup::"
           else
             echo "::notice::La base no tiene un backend que se pueda instalar: todos los tests nuevos cuentan como rojos en la base."
           fi
           (cd "$BACKEND_DIR" && uv sync --frozen)
           echo "::group::Tests nuevos contra el PR (tienen que pasar)"
-          correr "$BACKEND_DIR" "$RUNNER_TEMP/pr.xml"
+          correr "$BACKEND_DIR" "$RUNNER_TEMP/pr"
           echo "::endgroup::"
 
       - name: Veredicto rojo → verde
@@ -265,6 +272,7 @@ jobs:
         shell: python3 {0}
         run: |
           """Arma la tabla test | base | PR y escribe los problemas en $RUNNER_TEMP/rojo-verde.json."""
+          import glob
           import json
           import os
           import xml.etree.ElementTree as ET
@@ -272,14 +280,19 @@ jobs:
           temp = os.environ["RUNNER_TEMP"]
           ids = [l.strip() for l in open(os.path.join(temp, "nuevos.txt")) if l.strip()]
 
-          def resultados(path):
-              """{(classname, name): estado} y módulos con error de colección."""
-              casos, rotos = {}, set()
-              try:
-                  root = ET.parse(path).getroot()
-              except (FileNotFoundError, ET.ParseError):
+          def resultados(prefijo):
+              """{(classname, name): estado} y módulos con error de colección, de todos los junit."""
+              casos, rotos, testcases = {}, set(), []
+              leidos = 0
+              for path in sorted(glob.glob(f"{glob.escape(prefijo)}-*.xml")):
+                  try:
+                      testcases.extend(ET.parse(path).getroot().iter("testcase"))
+                  except ET.ParseError:
+                      continue
+                  leidos += 1
+              if not leidos:
                   return None, set()
-              for tc in root.iter("testcase"):
+              for tc in testcases:
                   cls, name = tc.get("classname", ""), tc.get("name", "")
                   if tc.find("error") is not None and not cls:
                       rotos.add(name)  # error de colección: name = módulo con puntos
@@ -310,8 +323,8 @@ jobs:
                   return "falla"
               return "saltea" if "saltea" in vistos else "pasa"
 
-          base_casos, base_rotos = resultados(os.path.join(temp, "base.xml"))
-          pr_casos, pr_rotos = resultados(os.path.join(temp, "pr.xml"))
+          base_casos, base_rotos = resultados(os.path.join(temp, "base"))
+          pr_casos, pr_rotos = resultados(os.path.join(temp, "pr"))
           filas, problemas = [], []
           for t in ids:
               b = estado(t, base_casos, base_rotos)
@@ -323,7 +336,7 @@ jobs:
                   veredicto = "ok: rojo → verde"
               else:
                   veredicto = "no prueba el cambio: ya pasaba sin él" if b == "pasa" else f"sin rojo en la base ({b})"
-                  problemas.append({"test": t, "tipo": "base", "detalle": f"sin el cambio: {b}"})
+                  problemas.append({"test": t, "tipo": "base", "detalle": f"sin el cambio: {b}", "base": b})
               filas.append((t, b, p, veredicto))
 
           with open(os.path.join(temp, "rojo-verde.json"), "w") as f:
@@ -417,7 +430,8 @@ jobs:
 
           if not ok:
               for p in espejos:
-                  print(f"::error::{p['test']} pasa sin el cambio: no demuestra que prueba lo nuevo ({p['detalle']}).")
+                  que = "pasa sin el cambio" if p["base"] == "pasa" else "no dio rojo sin el cambio"
+                  print(f"::error::{p['test']} {que}: no demuestra que prueba lo nuevo ({p['detalle']}).")
               summary.write(
                   "\n**Frenado.** Hay tests nuevos que pasan igual sin el cambio, así que no prueban lo que el PR "
                   "agrega. Si son de caracterización (fijan el comportamiento actual antes de un refactor), una "
