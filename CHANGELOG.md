@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 ## [Sin publicar]
 
+## [1.11.0] - 2026-12-25
+
+Sin tag todavía: lo crea una persona después de mergear, siguiendo `docs/desarrollo.md`. Reúne #16, #17, #18, #43, #48, #49, #54 y #55 (y los fixtures: #44 a #47). El tag mayor `v1` sigue en v1.10.0 hasta que se mueva.
+
+Los repos que usan `@v1` no tienen que cambiar nada: ningún job cambia de nombre, ningún input desaparece y ningún workflow existente pide permisos nuevos.
+
 ### Agregado
 
 - `regla-con-caso.yml`: falla si una regla con ID de `AGENTS.md` no tiene su entrada en `docs/incidentes.md` o su caso de prueba no existe. Sin secretos; no requerido. `examples/regla-con-caso.yml`.
@@ -11,12 +17,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Acción `.github/actions/ci-gate` (V25, #34): un solo check por workflow, que falla si un job falla o se cancela. `examples/ci.yml` y `examples/pr-hygiene.yml` la usan (`ci-gate`, `pr-hygiene-gate`). Los nombres de los checks que ya existen no cambian. [ADR 0012](docs/decisiones/0012-gate-por-workflow.md), con el orden para migrar un ruleset.
 - `scripts/verificar_gates.py`: falla si los workflows obligatorios y el ruleset exportado (`.github/rulesets/checks-requeridos.json`) divergen.
 - `selftest-gate`; lo que no bloquea pasó de `selftest.yml` a `selftest-asesor.yml` con los mismos nombres de check.
-- `agents-md.yml` (solbeet/solbeet-metodo#32): job `verificar`, no requerido. Corre `metodo agents-md verificar` con la versión del método que declara el marcador del bloque «Cómo se programa» de `AGENTS.md`; falla si el bloque difiere de lo generado, si falta o si `CLAUDE.md` no apunta a `AGENTS.md`, y termina en `no_medido` si no llega el secreto nuevo `METODO_LECTURA_TOKEN` (lectura de `solbeet-metodo`, repo privado). Input `runner`. [ADR 0011](docs/decisiones/0011-agents-md-con-token-de-lectura.md).
-- `examples/agents-md.yml` y `tests/agents_md/test_agents_md.py` (10 casos con un `uvx` falso y 8 revisiones del contrato, en `selftest / hygiene-logic`); `selftest / agents-md` de punta a punta, solo si el repo define `AGENTS_MD_SELFTEST=true`.
+
+### Cambiado
+
+- Actions de terceros: `astral-sh/setup-uv` 10.3.0 (#18), `actions/setup-node` 7.1.0 (#17), `docker/login-action` 4.8.0 en `imagen.yml` (#43) y `anthropics/claude-code-action` 1.0.248 (#16). Sin cambios en los inputs que se usan.
 
 ### Corregido
 
 - `rojo-verde.yml` (#53): si una prueba nueva importaba código que no existe en la base, pytest cortaba y las demás pruebas nuevas quedaban como «pasa sin el cambio»: un PR correcto salía en rojo. Ahora corre cada archivo por separado, y una prueba que no corrió o se salteó en la base se informa como «no dio rojo sin el cambio». Tres casos nuevos en `tests/rojo_verde`.
+
+## [1.10.0] - 2026-11-05
+
+Tag `v1.10.0` sobre 9b6a488 (merge de #42), creado el 2026-11-05. El tag mayor `v1` apunta a v1.10.0. Esta sección se escribió con la 1.11.0: al publicar, la entrada quedó en «Sin publicar».
+
+### Agregado
+
+- `agents-md.yml` (solbeet/solbeet-metodo#32): job `verificar`, no requerido. Corre `metodo agents-md verificar` con la versión del método que declara el marcador del bloque «Cómo se programa» de `AGENTS.md`; falla si el bloque difiere de lo generado, si falta o si `CLAUDE.md` no apunta a `AGENTS.md`, y termina en `no_medido` si no llega el secreto nuevo `METODO_LECTURA_TOKEN` (lectura de `solbeet-metodo`, repo privado). Input `runner`. [ADR 0011](docs/decisiones/0011-agents-md-con-token-de-lectura.md).
+- `examples/agents-md.yml` y `tests/agents_md/test_agents_md.py` (10 casos con un `uvx` falso y 8 revisiones del contrato, en `selftest / hygiene-logic`); `selftest / agents-md` de punta a punta, solo si el repo define `AGENTS_MD_SELFTEST=true`.
 
 ## [1.9.0] - 2026-11-04
 

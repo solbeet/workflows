@@ -91,16 +91,21 @@ Ver la política en el README ("Versionado") y el [ADR 0002](decisiones/0002-con
 
 1. Decidir el número: arreglo → patch (`v1.0.1`), input nuevo opcional o mejora compatible → minor (`v1.1.0`), cambio incompatible → mayor (`v2.0.0`).
 2. Mover las entradas de `## [Sin publicar]` a una sección nueva en `CHANGELOG.md` y actualizar `docs/estado.md`. Commit en `main` por PR.
-3. Crear el tag exacto y mover el mayor:
+3. Crear solo el tag exacto. Nadie lo usa todavía, así que no cambia nada para los clientes:
    ```bash
    git checkout main && git pull
    git tag -a v1.1.0 -m "v1.1.0"
-   git tag -f -a v1 -m "v1 -> v1.1.0" "v1.1.0^{}"   # ^{} = el commit, no el tag (evita un tag anidado)
    git push origin v1.1.0
+   ```
+4. Probarlo en un repo cliente antes que en todos: un PR ahí que cambie `@v1` por `@v1.1.0` en sus workflows, con un cambio de código chico para que corran todos los checks. Seguir solo si los checks tienen los mismos nombres que antes y pasan. Ese PR se cierra sin mergear. `claude-review.yml` se prueba aparte, en un repo con el secreto configurado: sin secreto termina en verde sin revisar.
+5. Mover el mayor. Desde acá lo reciben todos los clientes en su próxima corrida:
+   ```bash
+   git rev-parse "v1^{commit}"                       # anotar el commit actual: es la vuelta atrás
+   git tag -f -a v1 -m "v1 -> v1.1.0" "v1.1.0^{}"   # ^{} = el commit, no el tag (evita un tag anidado)
    git push -f origin v1
    ```
-4. Para una versión mayor: crear `v2.0.0` y `v2` (sin mover `v1`), y avisar a los consumidores. En los repos cliente se actualiza por PR cambiando `@v1` por `@v2` (en los proyectos de la plantilla, con `copier update`).
-5. Si un release `v1.x.y` rompe a los clientes: `git tag -f -a v1 -m "rollback" "v1.<anterior>^{}"` y `git push -f origin v1`. Los clientes vuelven a la versión anterior en la próxima corrida sin tocar nada.
+6. Para una versión mayor: crear `v2.0.0` y `v2` (sin mover `v1`), y avisar a los consumidores. En los repos cliente se actualiza por PR cambiando `@v1` por `@v2` (en los proyectos de la plantilla, con `copier update`).
+7. Si un release `v1.x.y` rompe a los clientes: `git tag -f -a v1 -m "rollback" "v1.<anterior>^{}"` y `git push -f origin v1`. Los clientes vuelven a la versión anterior en la próxima corrida sin tocar nada.
 
 ## Actualizar versiones fijadas
 
