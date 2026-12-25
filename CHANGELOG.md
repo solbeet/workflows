@@ -6,6 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 ### Agregado
 
+- `regla-con-caso.yml`: falla si una regla con ID de `AGENTS.md` no tiene su entrada en `docs/incidentes.md` o su caso de prueba no existe. Sin secretos; no requerido. `examples/regla-con-caso.yml`.
 - `release-desde-changelog.yml` (C9, #35): publica la versión más nueva del `CHANGELOG.md` cuando no tiene tag. El tag y el GitHub Release se crean después de publicar todas las imágenes. `examples/release.yml` y [ADR 0013](docs/decisiones/0013-release-desde-el-changelog.md). `imagen.yml` no cambia.
 - Acción `.github/actions/ci-gate` (V25, #34): un solo check por workflow, que falla si un job falla o se cancela. `examples/ci.yml` y `examples/pr-hygiene.yml` la usan (`ci-gate`, `pr-hygiene-gate`). Los nombres de los checks que ya existen no cambian. [ADR 0012](docs/decisiones/0012-gate-por-workflow.md), con el orden para migrar un ruleset.
 - `scripts/verificar_gates.py`: falla si los workflows obligatorios y el ruleset exportado (`.github/rulesets/checks-requeridos.json`) divergen.

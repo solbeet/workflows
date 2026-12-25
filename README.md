@@ -22,6 +22,7 @@ Licencia: propietaria ([`LICENSE`](LICENSE), [ADR 0005](docs/decisiones/0005-lic
 | [`rojo-verde.yml`](.github/workflows/rojo-verde.yml) | Rojo → verde (fase V): cada test nuevo de Python tiene que fallar sin el cambio y pasar con él | `rojo-verde` |
 | [`mutacion.yml`](.github/workflows/mutacion.yml) | Mutación informativa (fase V): puntaje de mutmut sobre los archivos de Python del diff y los mutantes que los tests no detectaron, en un comentario del PR; no bloquea | `mutacion` |
 | [`agents-md.yml`](.github/workflows/agents-md.yml) | Verifica que el bloque «Cómo se programa» de `AGENTS.md` sea igual a lo que genera la versión del método que declara (la lee del marcador del bloque) y que `CLAUDE.md` apunte a `AGENTS.md` sin repetir reglas. Necesita el secreto `METODO_LECTURA_TOKEN` | `verificar` (no es check requerido) |
+| [`regla-con-caso.yml`](.github/workflows/regla-con-caso.yml) | Verifica que cada regla con ID de `AGENTS.md` tenga su incidente y un caso de prueba que existe | `regla-con-caso` |
 | [`selftest.yml`](.github/workflows/selftest.yml), [`selftest-asesor.yml`](.github/workflows/selftest-asesor.yml) | Uso interno: lintean los workflows y los ejecutan contra el fixture de `tests/fixture/`. El segundo no bloquea | — |
 
 ## Requisitos (repo cliente)
@@ -275,6 +276,26 @@ Corre `metodo agents-md verificar` ([solbeet-metodo#32](https://github.com/solbe
 
 Outputs: ninguno. Permisos: `contents: read`. Resultado: `ok` (0); `diverge` o `incompleto` (1, con el diff y el comando para regenerar); `no_medido` (3, con el motivo). No es check requerido: lo decide una persona.
 
+### `regla-con-caso.yml`
+
+Cada regla de `AGENTS.md` con ID (`- [R-<repo>-NNN] ...`) tiene su entrada en `docs/incidentes.md` y un caso de prueba que existe. Falla y nombra la regla si le falta la entrada, si el caso está pendiente, no existe o es un documento, si el ID se repite o si una entrada vigente ya no tiene su regla. Un repo sin reglas con ID pasa. No corre el caso: que pase lo mira la suite del repo.
+
+Formato de `docs/incidentes.md`, una sección por regla (`Caso` es `ruta` o `ruta::nombre`; con `- **Estado:** retirada` la regla ya no va en `AGENTS.md`):
+
+```markdown
+## R-mi-repo-001
+
+- **Fecha:** 2026-12-24
+- **Caso:** `backend/tests/test_total.py::test_total_con_descuento`
+- **Estado:** vigente
+```
+
+| Input | Tipo | Default | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `runner` | string | `ubuntu-latest` | no | Runner (label de `runs-on`) del job. Ver «Elegir dónde corre». |
+
+Secretos y outputs: ninguno. Permisos: `contents: read`. Sirve en PRs de forks.
+
 ### `imagen.yml`
 
 | Input | Tipo | Default | Obligatorio | Descripción |
@@ -364,6 +385,7 @@ Cuando un workflow llama a otro, GitHub nombra cada check como `<job del que lla
 | `solbeet / mutacion` | **no**: es informativo hasta medirlo en 20 PRs (ADR 0009) |
 | `solbeet / criterios` | **no** por ahora: entra como informativo y cada repo lo exige cuando decida (ADR 0010) |
 | `agents-md / verificar` | **no** por ahora (con `examples/agents-md.yml`): necesita el secreto `METODO_LECTURA_TOKEN` y los forks no lo reciben |
+| `reglas / regla-con-caso` | **no** por ahora (con `examples/regla-con-caso.yml`): cada repo lo exige cuando sus reglas tengan ID |
 | `claude-review / review` | **no**: es informativo. Depende de un servicio externo y de secretos que los forks no reciben |
 
 Si el repo cliente le pone otro id (o `name:`) al job que llama, la primera parte del nombre cambia. Los nombres de los jobs de este repo (`backend`, `frontend`, `review`, `hygiene`, `secret-scan`) son parte del contrato y solo cambian en una versión mayor.

@@ -81,7 +81,7 @@ zonas:
     nivel: alto
     categoria: ci
     autonomia_max: persona
-    rutas: ["scripts/criterios.py", "scripts/incrustar-criterios.py"]
+    rutas: ["scripts/criterios.py", "scripts/regla_con_caso.py", "scripts/incrustar-criterios.py"]
 
   - id: politica
     nombre: Reglas de los agentes

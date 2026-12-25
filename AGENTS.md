@@ -20,7 +20,7 @@ examples/              workflows que copia un repo cliente (también se lintean)
 scripts/lint-workflows.sh  actionlint en versión fijada, igual que en CI
 scripts/criterios.py       matriz por criterio del job criterios de gates.yml (fuente; va incrustado en el YAML)
 scripts/verificar_gates.py  compara los workflows con los checks del ruleset (también corre en tests/criterios)
-scripts/incrustar-criterios.py  copia scripts/criterios.py al paso «Matriz por criterio» de gates.yml
+scripts/incrustar-criterios.py  copia criterios.py y regla_con_caso.py a los workflows que los corren
 tests/fixture/backend  FastAPI mínimo (uv) que ejercita el job backend
 tests/fixture/frontend JS + tsc + node --test que ejercita el job frontend
 tests/hygiene/         prueba la lógica de pr-hygiene.yml contra repos git temporales
@@ -89,7 +89,7 @@ No hay build ni paquete: "publicar" es crear tags (ver `docs/desarrollo.md#publi
 
 ## Trampas conocidas
 
-- Los workflows reutilizables corren con el checkout del repo **que llama**, no de este. No se pueden usar scripts de este repo desde `run:`; por eso la lógica va inline. Excepción: el job `criterios` de `gates.yml` lleva incrustado `scripts/criterios.py`; se edita el script y se corre `python3 scripts/incrustar-criterios.py` (tests/criterios falla si difieren).
+- Los workflows reutilizables corren con el checkout del repo **que llama**, no de este. No se pueden usar scripts de este repo desde `run:`; por eso la lógica va inline. Excepción: `gates.yml` (job `criterios`) y `regla-con-caso.yml` llevan incrustados `scripts/criterios.py` y `scripts/regla_con_caso.py`; se edita el script y se corre `python3 scripts/incrustar-criterios.py` (tests/criterios falla si difieren).
 - Un job de un reutilizable con `permissions:` que el caller no da hace fallar al workflow entero al arrancar, aunque ese job tenga `if:` falso. `gates.yml` pide `issues: read` por el job `criterios`.
 - Desde `selftest.yml` se llaman con ruta local (`./.github/workflows/x.yml`), así cada PR prueba su propia versión. Los ejemplos usan `@v1`.
 - El nombre del check es `<job que llama> / <job reutilizable>`. Renombrar un job rompe la protección de rama de todos los clientes.

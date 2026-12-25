@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Copia scripts/criterios.py al paso «Matriz por criterio» del job criterios de gates.yml.
+"""Copia los scripts que corren dentro de un workflow reutilizable al paso que los usa.
 
-Los workflows reutilizables corren con el checkout del repo que llama, así que el job no
+Los workflows reutilizables corren con el checkout del repo que llama, así que un job no
 puede leer scripts/ de este repo: lleva el script incrustado. Este archivo es la única
-forma de actualizar esa copia; tests/criterios falla si difiere del script.
+forma de actualizar esas copias; tests/criterios falla si una difiere de su script.
 
 Uso (desde la raíz del repo): python3 scripts/incrustar-criterios.py
 """
@@ -14,16 +14,18 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-GATES = ROOT / ".github/workflows/gates.yml"
-SCRIPT = ROOT / "scripts/criterios.py"
-PASO = "      - name: Matriz por criterio"
+# (script, workflow, paso)
+COPIAS = [
+    ("criterios.py", "gates.yml", "Matriz por criterio"),
+    ("regla_con_caso.py", "regla-con-caso.yml", "Cada regla con su caso"),
+]
 SANGRIA = " " * 10
 
 
-def incrustar(yaml_texto: str, script: str) -> str:
+def incrustar(yaml_texto: str, script: str, paso: str) -> str:
     """Reemplaza el bloque ``run: |`` del paso por el script, con la sangría del bloque."""
     lineas = yaml_texto.split("\n")
-    inicio = lineas.index(PASO)
+    inicio = lineas.index(f"      - name: {paso}")
     run = next(i for i in range(inicio, len(lineas)) if lineas[i].strip() == "run: |")
     fin = run + 1
     while fin < len(lineas) and (lineas[fin] == "" or lineas[fin].startswith(SANGRIA)):
@@ -35,8 +37,11 @@ def incrustar(yaml_texto: str, script: str) -> str:
 
 
 def main() -> int:
-    GATES.write_text(incrustar(GATES.read_text(), SCRIPT.read_text()))
-    print(f"{SCRIPT.relative_to(ROOT)} incrustado en {GATES.relative_to(ROOT)}")
+    for script, workflow, paso in COPIAS:
+        destino = ROOT / ".github/workflows" / workflow
+        fuente = (ROOT / "scripts" / script).read_text()
+        destino.write_text(incrustar(destino.read_text(), fuente, paso))
+        print(f"scripts/{script} incrustado en .github/workflows/{workflow}")
     return 0
 
 
