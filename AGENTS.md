@@ -25,7 +25,7 @@ tests/fixture/backend  FastAPI mínimo (uv) que ejercita el job backend
 tests/fixture/frontend JS + tsc + node --test que ejercita el job frontend
 tests/hygiene/         prueba la lógica de pr-hygiene.yml contra repos git temporales
 tests/agents_md/       prueba los pasos de agents-md.yml con un uvx falso y revisa el contrato del workflow y del ejemplo
-tests/criterios/       proyecto uv con pytest: tests de scripts/criterios.py y del job criterios (test_ca_33_<n>_*)
+tests/criterios/       proyecto uv con pytest: tests de scripts/criterios.py, del job criterios (test_ca_33_<n>_*) y de cómo decide contrato (test_ca_58_<n>_*)
 docs/                  arquitectura, desarrollo, estado, ADRs
 ```
 

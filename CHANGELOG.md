@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 ### Corregido
 
-- `gates.yml`, job `contrato`: un 5xx que ya estaba en la base se informaba como «nuevo con este PR» si la petición usaba un registro creado por otra (un PATCH sobre un item): en la base no existía y daba 404. Ahora se repiten en orden, sobre una base limpia, las peticiones de la corrida del PR. Además, un 5xx heredado ya no tapa a otro nuevo encontrado en la misma operación. Sin cambios en inputs ni nombres. Casos en `tests/gates/test_repeticion.py`.
+- `gates.yml`, job `contrato`: un 5xx que ya estaba en la base se informaba como «nuevo con este PR» si la petición usaba un registro creado por otra (un PATCH sobre un item): en la base no existía y daba 404. Ahora se repiten en orden, sobre una base limpia, las peticiones de la corrida del PR. Además, un 5xx heredado ya no tapa a otro nuevo encontrado en la misma operación. Si la base responde 4xx no se decide con eso: se insiste con más casos en esa operación. Sin cambios en inputs ni nombres. Casos en `tests/criterios/test_contrato_repeticion.py`.
 
 ## [1.11.0] - 2026-12-25
 

@@ -677,8 +677,10 @@ jobs:
           # 1) Las peticiones que hizo la corrida del PR se repiten en orden sobre una
           #    base limpia. Reenviar solo la que falló no alcanza: si usa un item que
           #    creó otra petición, en la base no existe y da 404 en vez del 5xx.
-          # 2) Lo que así no se puede decidir (otros checks, o un 404 en la base) se
-          #    busca con más casos, solo en esa operación.
+          # 2) Lo que así no se puede decidir se busca con más casos, solo en esa
+          #    operación: otros checks, o un 4xx en la base. Un 4xx puede ser una
+          #    validación a propósito o que a la base le falten datos del PR (un token,
+          #    una versión, un id), y desde afuera no se distinguen.
           # Si la base no tiene la operación, queda como nuevo.
           if [ -f "$RUNNER_TEMP/contrato-pr.json" ] && curl -fsS "http://127.0.0.1:8001/openapi.json" -o /dev/null 2>/dev/null; then
             candidatos="$(python3 - "$RUNNER_TEMP/contrato-pr.json" "$RUNNER_TEMP/contrato-base.json" <<'PY'
@@ -746,7 +748,7 @@ jobs:
 
           heredados, nuevos = [], []
           for clave, vistos in sorted(en_base.items()):
-              if any(0 < s < 500 and s not in (404, 405) for s in vistos):
+              if any(200 <= s < 400 for s in vistos):
                   # Un 5xx del PR que la base atiende bien es nuevo, aunque otro de la misma
                   # operación sea heredado.
                   nuevos.append(clave)
