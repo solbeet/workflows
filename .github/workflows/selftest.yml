@@ -75,6 +75,9 @@ jobs:
       - name: Casos de gates (veredictos de squawk, contrato y dependencias)
         run: uv run --no-project --with pyyaml==6.0.2 python tests/gates/test_gates.py
 
+      - name: Casos de gates (contrato repite en la base lo que hizo el PR)
+        run: uv run --no-project --with pyyaml==6.0.2 python tests/gates/test_repeticion.py
+
       - name: Casos de la guardia de tests
         run: uv run --no-project --with pyyaml==6.0.2 python tests/guardia/test_guardia.py
 

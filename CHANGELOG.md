@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 ## [Sin publicar]
 
+### Corregido
+
+- `gates.yml`, job `contrato`: un 5xx que ya estaba en la base se informaba como «nuevo con este PR» si la petición usaba un registro creado por otra (un PATCH sobre un item): en la base no existía y daba 404. Ahora se repiten en orden, sobre una base limpia, las peticiones de la corrida del PR. Además, un 5xx heredado ya no tapa a otro nuevo encontrado en la misma operación. Sin cambios en inputs ni nombres. Casos en `tests/gates/test_repeticion.py`.
+
 ## [1.11.0] - 2026-12-25
 
 Sin tag todavía: lo crea una persona después de mergear, siguiendo `docs/desarrollo.md`. Reúne #16, #17, #18, #43, #48, #49, #54 y #55 (y los fixtures: #44 a #47). El tag mayor `v1` sigue en v1.10.0 hasta que se mueva.

@@ -40,6 +40,9 @@ uv run --no-project --with pyyaml==6.0.2 python scripts/verificar_gates.py --ase
 # 2b. Veredictos de gates.yml (squawk, contrato, dependencias; heredado vs nuevo)
 uv run --no-project --with pyyaml==6.0.2 python tests/gates/test_gates.py
 
+# 2b bis. contrato: cómo se decide si un 5xx del PR ya estaba en la base
+uv run --no-project --with pyyaml==6.0.2 python tests/gates/test_repeticion.py
+
 # 2c. Guardia de tests (repos git temporales; la API de GitHub se reemplaza con JSON)
 uv run --no-project --with pyyaml==6.0.2 python tests/guardia/test_guardia.py
 
