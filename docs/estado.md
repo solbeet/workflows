@@ -1,8 +1,20 @@
 # Estado
 
-Última actualización: 2026-12-25 · Publicada: v1.10.0 (`agents-md.yml`), tag creado el 2026-11-05 sobre 9b6a488; `v1` apunta a v1.10.0. Preparada, sin tag: v1.11.0. Antes, también taggeadas: v1.9.0 (job `criterios`, V22; 2026-11-04, 850a4fc), v1.8.0 (`mutacion.yml`, V12), tag creado el 2026-10-19 sobre c549e01, v1.7.0 (input `runner`, C3, y construcción nativa por arquitectura, C4; 2026-10-19, 556059f), v1.6.0 (`rojo-verde.yml`, V3; 2026-10-14), v1.5.0 (`guardia-tests.yml`, V2; 2026-10-13) y v1.4.0 (`gates.yml`, V1; 2026-10-13); ver abajo. v1.3.0 (`imagen.yml` con la revisión completa como anotación del índice y outputs `tag`/`revision`; actionlint y selftest sin hallazgos; verificado en ghcr.io: el índice OCI de `ghcr.io/solbeet-pruebas/app-prueba-api:sha-fa1e676`, construido por `solbeet-pruebas/app-prueba` con `@v1` = v1.3.0, trae `org.opencontainers.image.revision` = sha completo, consultado por la API del registro; corrida multi-arch en menos de 2 min). Antes: v1.2.0 (multi-arquitectura)
+Última actualización: 2026-12-28 · Publicada: v1.11.0 (release desde el changelog y gate por workflow), tag creado el 2026-12-25 sobre 61086c2; `v1` apunta a v1.11.0. Preparada, sin tag: v1.12.0. Antes, también taggeadas: v1.10.0 (`agents-md.yml`; 2026-11-05, 9b6a488), v1.9.0 (job `criterios`, V22; 2026-11-04, 850a4fc), v1.8.0 (`mutacion.yml`, V12), tag creado el 2026-10-19 sobre c549e01, v1.7.0 (input `runner`, C3, y construcción nativa por arquitectura, C4; 2026-10-19, 556059f), v1.6.0 (`rojo-verde.yml`, V3; 2026-10-14), v1.5.0 (`guardia-tests.yml`, V2; 2026-10-13) y v1.4.0 (`gates.yml`, V1; 2026-10-13); ver abajo. v1.3.0 (`imagen.yml` con la revisión completa como anotación del índice y outputs `tag`/`revision`; actionlint y selftest sin hallazgos; verificado en ghcr.io: el índice OCI de `ghcr.io/solbeet-pruebas/app-prueba-api:sha-fa1e676`, construido por `solbeet-pruebas/app-prueba` con `@v1` = v1.3.0, trae `org.opencontainers.image.revision` = sha completo, consultado por la API del registro; corrida multi-arch en menos de 2 min). Antes: v1.2.0 (multi-arquitectura)
 
-## v1.11.0 (sin tag): `release-desde-changelog.yml` (C9)
+## v1.12.0 (sin tag): `contrato` no culpa al PR de un 500 que ya estaba en la base (#58)
+
+En Actions, sobre `solbeet-pruebas/app-prueba`, con `gates.yml` fijado al código de esta versión:
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| 500 nuevo (copia de `app-prueba#13`) | [corrida](https://github.com/solbeet-pruebas/app-prueba/actions/runs/52184402200/job/161369176443) | rojo, solo por `GET /api/entorno/{parte}` |
+| PATCH con `\u0000` heredado, sobre un item creado por otra petición (forzado) | [corrida](https://github.com/solbeet-pruebas/app-prueba/actions/runs/52184813297/job/161370554589) | verde, informado como heredado |
+| El mismo PATCH con v1.11.0 | [corrida](https://github.com/solbeet-pruebas/app-prueba/actions/runs/52170576759/job/161324537400) | rojo falso: «es nuevo con este PR» |
+
+Limitación conocida: un 500 heredado todavía puede tapar a otro nuevo de la misma operación (#59).
+
+## v1.11.0 (2026-12-25): `release-desde-changelog.yml` (C9)
 
 | Qué | Cómo | Resultado |
 |---|---|---|
@@ -13,7 +25,7 @@
 
 No verificado: el rechazo de un environment con revisores y la construcción nativa por arquitectura dentro del release. Falta adoptarlo en `solbeet-run` y `solbeet-plataforma`.
 
-## v1.11.0 (sin tag): gate por workflow (V25)
+## v1.11.0 (2026-12-25): gate por workflow (V25)
 
 | Qué | Cómo | Resultado |
 |---|---|---|

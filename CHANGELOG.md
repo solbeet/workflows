@@ -4,13 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 ## [Sin publicar]
 
+## [1.12.0] - 2026-12-28
+
+Sin tag todavía: lo crea una persona después de mergear, siguiendo `docs/desarrollo.md`. Reúne solo #57. El tag mayor `v1` sigue en v1.11.0 hasta que se mueva.
+
+Los repos que usan `@v1` no tienen que cambiar nada. Solo cambia el job `contrato` de `gates.yml`: ningún job cambia de nombre, ningún input desaparece y no se piden permisos nuevos.
+
 ### Corregido
 
 - `gates.yml`, job `contrato`: un 5xx que ya estaba en la base se informaba como «nuevo con este PR» si la petición usaba un registro creado por otra (un PATCH sobre un item): en la base no existía y daba 404. Ahora se repiten en orden, sobre una base limpia, las peticiones de la corrida del PR. Además, un 5xx heredado ya no tapa a otro nuevo encontrado en la misma operación. Si la base responde 4xx no se decide con eso: se insiste con más casos en esa operación. Sin cambios en inputs ni nombres. Casos en `tests/criterios/test_contrato_repeticion.py`.
 
 ## [1.11.0] - 2026-12-25
 
-Sin tag todavía: lo crea una persona después de mergear, siguiendo `docs/desarrollo.md`. Reúne #16, #17, #18, #43, #48, #49, #54 y #55 (y los fixtures: #44 a #47). El tag mayor `v1` sigue en v1.10.0 hasta que se mueva.
+Tag `v1.11.0` sobre 61086c2 (merge de #56), creado el 2026-12-25. El tag mayor `v1` apunta a v1.11.0. Reúne #16, #17, #18, #43, #48, #49, #54 y #55 (y los fixtures: #44 a #47).
 
 Los repos que usan `@v1` no tienen que cambiar nada: ningún job cambia de nombre, ningún input desaparece y ningún workflow existente pide permisos nuevos.
 
