@@ -152,7 +152,7 @@ def build_cases(inputs: dict[str, dict[str, object]], tmp: str) -> list[Case]:
             "contrato",
             "Veredicto del contrato",
             True,
-            {"c-pr.json": contrato(("POST /items", "500")), "c-base.json": contrato(), "c-conf.json": [["POST /items", "not_a_server_error"]]},
+            {"c-pr.json": contrato(("POST /items", "500")), "c-base.json": contrato(), "c-conf.json": {"heredados": [["POST /items", "not_a_server_error", "500"]], "nuevos": []}},
             c_env,
             "ya fallaba en la base",
         ),
